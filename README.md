@@ -15,18 +15,18 @@ Series: **Web Applications Exposed to the Internet**
 | Episode | Pattern | Cloud | Status | Watch | Guide |
 |---|---|---|---|---|---|
 | 1 | Azure Web Apps & Function Apps security basics: every networking setting explained | Azure App Service | **Live** | [Episode 1](https://youtu.be/e_XXlaKNeoA) | [Reference guide & ARB checklist](patterns/azure/app-service-networking-basics/README.md) |
-| 2 | WAF & origin lockdown | Azure | Upcoming | — | — |
-| 3 | Private backend, VNet integration & hub firewall | Azure | Upcoming | — | — |
+| 2 | All-native Azure pattern: Front Door WAF, hub firewall & private endpoints | Azure | Upcoming | — | — |
+| 3 | Commercial WAF & next-generation firewall pattern (Imperva + NGFW) | Azure + Commercial | Upcoming | — | — |
 
-Want a different pattern next? [Request an episode](.github/ISSUE_TEMPLATE/request-episode.yml).
+Want a different pattern next? [Request an episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml).
 
 ## How to contribute
 
 | I want to… | Start here |
 |---|---|
-| Propose an enterprise security architecture pattern | [Propose a Pattern](.github/ISSUE_TEMPLATE/propose-pattern.yml) |
-| Report a sneaky portal default or a wizard-vs-reality mismatch | [Report a Live Portal Gotcha](.github/ISSUE_TEMPLATE/portal-gotcha.yml) |
-| Vote on or request an upcoming episode | [Request an Episode](.github/ISSUE_TEMPLATE/request-episode.yml) |
+| Propose an enterprise security architecture pattern | [Propose a Pattern](https://github.com/BastionTrust/security-patterns/issues/new?template=propose-pattern.yml) |
+| Report a sneaky portal default or a wizard-vs-reality mismatch | [Report a Live Portal Gotcha](https://github.com/BastionTrust/security-patterns/issues/new?template=portal-gotcha.yml) |
+| Vote on or request an upcoming episode | [Request an Episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml) |
 | Fix or extend an existing pattern | Open a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md). |
 
 Please read the [four technical accuracy rules](CONTRIBUTING.md#technical-accuracy-rules) before opening a pull request. Never paste tenant IDs, subscription IDs, account emails, hostnames from a real environment, or secrets.

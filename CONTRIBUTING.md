@@ -4,9 +4,9 @@ Thanks for helping build a library of enterprise security architecture patterns 
 
 ## Ways to contribute
 
-- **Propose a pattern** with the [Propose a Pattern](.github/ISSUE_TEMPLATE/propose-pattern.yml) form. Describe the services, the threat model, the reference architecture, and any real-world gotchas.
-- **Report a live portal gotcha** with the [Report a Live Portal Gotcha](.github/ISSUE_TEMPLATE/portal-gotcha.yml) form. Example: a creation wizard says a setting is disabled, but the settings page shows it on.
-- **Request an episode** with the [Request an Episode](.github/ISSUE_TEMPLATE/request-episode.yml) form.
+- **Propose a pattern** with the [Propose a Pattern](https://github.com/BastionTrust/security-patterns/issues/new?template=propose-pattern.yml) form. Describe the services, the threat model, the reference architecture, and any real-world gotchas.
+- **Report a live portal gotcha** with the [Report a Live Portal Gotcha](https://github.com/BastionTrust/security-patterns/issues/new?template=portal-gotcha.yml) form. Example: a creation wizard says a setting is disabled, but the settings page shows it on.
+- **Request an episode** with the [Request an Episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml) form.
 - **Improve an existing pattern** by opening a pull request against `main`.
 
 ## Technical accuracy rules
