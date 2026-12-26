@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="../../../assets/bastiontrust_github_banner.png" alt="BastionTrust — Open-Source Enterprise Security Architecture Patterns" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/e_XXlaKNeoA"><img src="https://img.shields.io/badge/Watch-Episode%201-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Episode 1"></a>
+  <img src="https://img.shields.io/badge/Cloud-Azure%20App%20Service-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Cloud: Azure App Service">
+  <img src="https://img.shields.io/badge/Live--Portal-Verified-F59E0B?style=for-the-badge" alt="Live-Portal Verified">
+  <img src="https://img.shields.io/badge/Status-Live-10B981?style=for-the-badge" alt="Status: Live">
+</p>
+
 # Azure Web Apps & Function Apps: Networking Security Basics
 
 **Episode 1 reference guide and Architecture Review Board (ARB) sign-off checklist**
@@ -18,6 +29,52 @@ Azure Web Apps and Azure Function Apps both run on Azure App Service, so they sh
 - **Public by default.** Microsoft documents that for all apps hosted on App Service, the default entry point is publicly available (except an internal load balancer App Service Environment).
 
 Review question for every control: who can reach the front door, and who can reach the back door?
+
+
+## Security boundary at a glance
+
+Inbound and outbound use different settings. The Kudu back door is a separate door from the public site.
+
+```mermaid
+flowchart LR
+  callers["Internet callers"]
+  fd["Azure Front Door<br/>WAF"]
+  main["Main site<br/>front door"]
+  kudu["Advanced tool site<br/>Kudu back door"]
+  pe["Private endpoint<br/>inbound only"]
+  app["Web App /<br/>Function App"]
+  vnet["VNet integration<br/>outbound only"]
+  subnet["Private subnet"]
+  fw["Hub firewall<br/>or NAT gateway"]
+  paas["Backend PaaS<br/>private endpoints"]
+
+  callers --> main
+  callers --> fd
+  fd -->|"AzureFrontDoor.Backend + X-Azure-FDID"| main
+  callers -.->|"separate door"| kudu
+  pe --> app
+  main --> app
+  kudu --> app
+  app --> vnet
+  vnet --> subnet
+  subnet --> fw
+  subnet --> paas
+
+  classDef azure fill:#0078D4,stroke:#38BDF8,color:#ffffff
+  classDef front fill:#0EA5E9,stroke:#7DD3FC,color:#082F49
+  classDef kudu fill:#B91C1C,stroke:#FCA5A5,color:#ffffff
+  classDef priv fill:#047857,stroke:#6EE7B7,color:#ffffff
+  classDef fw fill:#B45309,stroke:#FCD34D,color:#ffffff
+  classDef callers fill:#1E3A5F,stroke:#94A3B8,color:#ffffff
+
+  class callers callers
+  class fd,main front
+  class kudu kudu
+  class pe,vnet,subnet,paas priv
+  class fw fw
+  class app azure
+```
+
 
 ## 2. Portal paths (verified December 26, 2026)
 
@@ -69,6 +126,10 @@ An access restriction is an allow or deny rule with a priority. Rules are evalua
 
 ### 3.3 Main site vs. Advanced tool site (the Kudu back door)
 
+> [!CAUTION]
+> **Kudu / SCM back door trap.** On the **Advanced tool site** tab, **"Use main site rules"** is **unchecked** by default, and the back door's **Unmatched rule action** is **Allow**. Locking the front door does not lock the back door. The details below are the live December 26, 2026 observation.
+
+
 Below the rules are two tabs: **Main site** (the front door) and **Advanced tool site** (the back door). Each can have its own rules.
 
 **Live default, December 26, 2026:** on the **Advanced tool site** tab, the checkbox **"Use main site rules"** is **unchecked** by default, and the back door's **Unmatched rule action** is **Allow**. So by default the back door does not follow the front door's rules, and it stays open to the internet.
@@ -88,6 +149,10 @@ If traffic reaches the app through Azure Front Door, restrict the origin so call
 The portal also offers the header filters `X-Forwarded-Host`, `X-Forwarded-For`, and `X-FD-HealthProbe`.
 
 ### 3.5 Private endpoints
+
+> [!IMPORTANT]
+> **Private endpoints are inbound-only.** A private endpoint carries incoming traffic to the app. It does not carry the app's outbound traffic, and it does not close public access by itself. DNS integration uses the private DNS zone **`privatelink.azurewebsites.net`**, including a separate record for the `scm` back door.
+
 
 A private endpoint gives the app a private IP address inside your virtual network, so callers there reach it without crossing the public internet.
 
@@ -142,6 +207,10 @@ Path: **Settings → Configuration → General settings**.
 
 ### 6.1 Live 2026 catch: Basic authentication
 
+> [!WARNING]
+> **Live 2026 Basic Auth wizard catch.** On a new Free (F1) Web App, **Review + create** showed **"Basic authentication: Disabled"**. After deployment, **General settings** showed both **SCM Basic Auth Publishing Credentials** and **FTP Basic Auth Publishing Credentials** still **On**. Verify the deployed settings, not the summary screen.
+
+
 **Observed December 26, 2026, on a new Free (F1) Web App:** the **Review + create** screen showed **"Basic authentication: Disabled"**. After deployment, **General settings** showed both **SCM Basic Auth Publishing Credentials: On** and **FTP Basic Auth Publishing Credentials: On**.
 
 Never trust the summary screen alone. After provisioning, open General settings and verify both basic authentication switches are off. Pipelines can sign in with Microsoft Entra ID instead of shared publishing passwords.
@@ -189,6 +258,10 @@ New apps get an automatic random suffix on the default hostname, for example `<a
 | Function App, Elastic Premium / Dedicated | Yes | Yes | |
 
 ## 9. Architecture Review Board (ARB) sign-off checklist
+
+> [!TIP]
+> **Copy-pasteable ARB sign-off checklist.** Copy the Markdown block below into your pull request or Jira ticket. Keep evidence screenshots free of tenant IDs, subscription IDs, emails, and secrets.
+
 
 Copy this into your pull request or Jira ticket.
 

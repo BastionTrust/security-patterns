@@ -1,3 +1,16 @@
+<p align="center">
+  <img src="assets/bastiontrust_github_banner.png" alt="BastionTrust — Open-Source Enterprise Security Architecture Patterns" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/@BastionTrust"><img src="https://img.shields.io/badge/YouTube-@BastionTrust-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @BastionTrust"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Cloud-Azure-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Cloud: Azure">
+  <img src="https://img.shields.io/badge/Live--Portal-Verified-F59E0B?style=for-the-badge" alt="Live-Portal Verified">
+  <a href="https://github.com/BastionTrust/security-patterns/discussions"><img src="https://img.shields.io/badge/Discussions-Open-7C3AED?style=for-the-badge&logo=github&logoColor=white" alt="Discussions Open"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-0D9488?style=for-the-badge" alt="PRs Welcome"></a>
+</p>
+
 # BastionTrust
 
 **Open-source collaborative platform for enterprise security architecture patterns, live-verified cloud checklists, and Architecture Review Board (ARB) review templates.**
@@ -8,19 +21,84 @@ Every pattern here is walked through on the live cloud portal, checked against t
 - Channel intro: [Welcome to BastionTrust | Practical End-to-End Cloud Security Architecture Patterns](https://youtu.be/nRkjm2dTP3k)
 - Website: [www.bastiontrust.com](https://www.bastiontrust.com)
 
+> [!TIP]
+> **Open-source ARB collaboration.** Treat this repository like a shared Architecture Review Board. Propose a pattern, report a live portal default that does not match the wizard, or request the next episode. Reviewers check every claim against the vendor's primary documentation, keep the verification date on portal labels, and reject anything that includes tenant IDs, subscription IDs, account emails, or secrets. Start with the [four technical accuracy rules](CONTRIBUTING.md#technical-accuracy-rules).
+
+## Featured: Episode 1
+
+<p align="center">
+  <a href="https://youtu.be/e_XXlaKNeoA"><img src="assets/bastiontrust_ep01_card.png" alt="Watch Episode 1: Azure App Service Security Basics" width="720"></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/e_XXlaKNeoA"><img src="https://img.shields.io/badge/Watch-Episode%201-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Episode 1"></a>
+  <a href="patterns/azure/app-service-networking-basics/README.md"><img src="https://img.shields.io/badge/Open-Reference%20Guide%20%26%20ARB%20Checklist-0078D4?style=for-the-badge" alt="Open the Episode 1 reference guide and ARB checklist"></a>
+  <img src="https://img.shields.io/badge/Status-Live-10B981?style=flat-square" alt="Status: Live">
+</p>
+
 ## Pattern catalog
 
 Series: **Web Applications Exposed to the Internet**
 
 | Episode | Pattern | Cloud | Status | Watch | Guide |
 |---|---|---|---|---|---|
-| 1 | Azure Web Apps & Function Apps security basics: every networking setting explained | Azure App Service | **Live** | [Episode 1](https://youtu.be/e_XXlaKNeoA) | [Reference guide & ARB checklist](patterns/azure/app-service-networking-basics/README.md) |
-| 2 | All-native Azure pattern: Front Door WAF, hub firewall & private endpoints | Azure | Upcoming | — | — |
-| 3 | Commercial WAF & next-generation firewall pattern (Imperva + NGFW) | Azure + Commercial | Upcoming | — | — |
+| 1 | Azure Web Apps & Function Apps security basics: every networking setting explained | Azure App Service | ![Live](https://img.shields.io/badge/Status-Live-10B981?style=flat-square) | [Episode 1](https://youtu.be/e_XXlaKNeoA) | [Reference guide & ARB checklist](patterns/azure/app-service-networking-basics/README.md) |
+| 2 | All-native Azure pattern: Front Door WAF, hub firewall & private endpoints | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
+| 3 | Commercial WAF & next-generation firewall pattern (Imperva + NGFW) | Azure + Commercial | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
 
 Want a different pattern next? [Request an episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml).
 
-## How to contribute
+## Episode 1 security boundary
+
+Inbound and outbound are separate controls. Locking the public site does not lock the Kudu back door, and a private endpoint only carries traffic coming in.
+
+```mermaid
+flowchart LR
+  callers["Internet callers"]
+  fd["Azure Front Door<br/>WAF"]
+  main["Main site<br/>front door"]
+  kudu["Advanced tool site<br/>Kudu back door<br/>open by default"]
+  pe["Private endpoint<br/>inbound only"]
+  app["Web App /<br/>Function App"]
+  vnet["VNet integration<br/>outbound only"]
+  subnet["Private subnet"]
+  fw["Hub firewall<br/>or NAT gateway"]
+  paas["Backend PaaS<br/>private endpoints"]
+
+  callers --> main
+  callers --> fd
+  fd -->|"AzureFrontDoor.Backend + X-Azure-FDID"| main
+  callers -.->|"separate door"| kudu
+  pe --> app
+  main --> app
+  kudu --> app
+  app --> vnet
+  vnet --> subnet
+  subnet --> fw
+  subnet --> paas
+
+  classDef azure fill:#0078D4,stroke:#38BDF8,color:#ffffff
+  classDef front fill:#0EA5E9,stroke:#7DD3FC,color:#082F49
+  classDef kudu fill:#B91C1C,stroke:#FCA5A5,color:#ffffff
+  classDef priv fill:#047857,stroke:#6EE7B7,color:#ffffff
+  classDef fw fill:#B45309,stroke:#FCD34D,color:#ffffff
+  classDef callers fill:#1E3A5F,stroke:#94A3B8,color:#ffffff
+
+  class callers callers
+  class fd,main front
+  class kudu kudu
+  class pe,vnet,subnet,paas priv
+  class fw fw
+  class app azure
+```
+
+## Contribute
+
+<p align="center">
+  <a href="https://github.com/BastionTrust/security-patterns/issues/new?template=propose-pattern.yml"><img src="https://img.shields.io/badge/Propose%20a%20Pattern-0078D4?style=for-the-badge" alt="Propose a Pattern"></a>
+  <a href="https://github.com/BastionTrust/security-patterns/issues/new?template=portal-gotcha.yml"><img src="https://img.shields.io/badge/Report%20a%20Live%20Portal%20Gotcha-F59E0B?style=for-the-badge" alt="Report a Live Portal Gotcha"></a>
+  <a href="https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml"><img src="https://img.shields.io/badge/Request%20an%20Episode-7C3AED?style=for-the-badge" alt="Request an Episode"></a>
+</p>
 
 | I want to… | Start here |
 |---|---|
@@ -38,6 +116,9 @@ Please read the [four technical accuracy rules](CONTRIBUTING.md#technical-accura
 ├── README.md
 ├── CONTRIBUTING.md
 ├── LICENSE
+├── assets/
+│   ├── bastiontrust_github_banner.png
+│   └── bastiontrust_ep01_card.png
 ├── .github/ISSUE_TEMPLATE/
 │   ├── propose-pattern.yml
 │   ├── portal-gotcha.yml
