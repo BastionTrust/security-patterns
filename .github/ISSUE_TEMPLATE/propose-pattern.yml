@@ -1,0 +1,73 @@
+name: Propose a Pattern
+description: Propose an enterprise security architecture pattern for the BastionTrust catalog.
+title: "[Pattern]: "
+labels: ["pattern-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing a pattern. Please do not include tenant IDs, subscription IDs, account emails, real hostnames, or secrets.
+  - type: input
+    id: pattern-name
+    attributes:
+      label: Pattern name
+      placeholder: e.g. Azure App Service behind a web application firewall with origin lockdown
+    validations:
+      required: true
+  - type: dropdown
+    id: cloud
+    attributes:
+      label: Cloud provider
+      options:
+        - Azure
+        - AWS
+        - Google Cloud
+        - Multi-cloud
+        - On-premises or hybrid
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: services
+    attributes:
+      label: Services involved
+      description: List the cloud services, network controls, and identity components the pattern uses.
+      placeholder: e.g. Azure App Service, Azure Front Door with WAF, Private Endpoints, Azure Firewall
+    validations:
+      required: true
+  - type: textarea
+    id: threat-model
+    attributes:
+      label: Threat model
+      description: What is being protected, who the likely attackers are, and which attack paths the pattern closes.
+    validations:
+      required: true
+  - type: textarea
+    id: architecture
+    attributes:
+      label: Reference architecture
+      description: Describe the traffic flows (inbound and outbound), trust boundaries, and key controls. Link a diagram if you have one, with identifiers masked.
+    validations:
+      required: true
+  - type: textarea
+    id: gotchas
+    attributes:
+      label: Real-world gotchas
+      description: Portal defaults, plan or tier limits, DNS surprises, or deployment breaks you have hit. Include the date you observed them.
+  - type: textarea
+    id: developer-impact
+    attributes:
+      label: Developer impact
+      description: How the pattern affects deployments, CI/CD pipelines, debugging, and day-to-day developer workflows.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Primary vendor documentation
+      description: Links to the vendor's own documentation that support the pattern.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This proposal contains no tenant IDs, subscription IDs, account emails, real hostnames, or secrets.
+          required: true

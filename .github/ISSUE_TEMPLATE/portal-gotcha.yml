@@ -1,0 +1,79 @@
+name: Report a Live Portal Gotcha
+description: Report a sneaky cloud portal default, or a mismatch between a creation wizard and the deployed settings.
+title: "[Gotcha]: "
+labels: ["portal-gotcha"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Example: on December 26, 2026, an Azure Web App's **Review + create** screen showed "Basic authentication: Disabled", but after deployment **General settings** showed **SCM Basic Auth Publishing Credentials** and **FTP Basic Auth Publishing Credentials** both **On**.
+        Do not include tenant IDs, subscription IDs, account emails, real hostnames, or secrets. Mask screenshots before attaching them.
+  - type: dropdown
+    id: cloud
+    attributes:
+      label: Cloud provider
+      options:
+        - Azure
+        - AWS
+        - Google Cloud
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: Service and plan or tier
+      placeholder: e.g. Azure App Service Web App, Free (F1)
+    validations:
+      required: true
+  - type: input
+    id: portal-path
+    attributes:
+      label: Portal path
+      description: The exact menu path and page where the gotcha appears.
+      placeholder: e.g. Settings → Configuration → General settings
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the wizard, summary screen, or documentation led you to expect
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What the live portal actually showed
+      description: Quote the exact labels and values.
+    validations:
+      required: true
+  - type: input
+    id: date-verified
+    attributes:
+      label: Date observed
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Security and developer impact
+      description: What risk does this create, and what does it break or change for developers?
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Recommended check or fix
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Attach masked screenshots, and link the primary vendor documentation if it describes the behavior.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This report and any attachments contain no tenant IDs, subscription IDs, account emails, real hostnames, or secrets.
+          required: true

@@ -1,0 +1,56 @@
+name: Request an Episode
+description: Vote on or request an upcoming BastionTrust YouTube episode.
+title: "[Episode request]: "
+labels: ["episode-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us which security architecture pattern you want covered on [@BastionTrust](https://www.youtube.com/@BastionTrust). Search existing requests first and add a thumbs-up to vote for one.
+  - type: input
+    id: topic
+    attributes:
+      label: Episode topic
+      placeholder: e.g. Locking down storage accounts used by Function Apps
+    validations:
+      required: true
+  - type: dropdown
+    id: cloud
+    attributes:
+      label: Cloud provider
+      options:
+        - Azure
+        - AWS
+        - Google Cloud
+        - Multi-cloud
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this matters to you or your team
+      description: The problem, review question, or deployment break you want explained.
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Specific settings or gotchas to cover
+  - type: dropdown
+    id: level
+    attributes:
+      label: Your background
+      options:
+        - New to cloud
+        - Developer
+        - Cloud or platform engineer
+        - Security architect or ARB reviewer
+        - Other
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This request contains no tenant IDs, subscription IDs, account emails, real hostnames, or secrets.
+          required: true
