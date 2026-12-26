@@ -43,8 +43,10 @@ Series: **Web Applications Exposed to the Internet**
 | Episode | Pattern | Cloud | Status | Watch | Guide |
 |---|---|---|---|---|---|
 | 1 | Azure Web Apps & Function Apps security basics: every networking setting explained | Azure App Service | ![Live](https://img.shields.io/badge/Status-Live-10B981?style=flat-square) | [Episode 1](https://youtu.be/e_XXlaKNeoA) | [Reference guide & ARB checklist](patterns/azure/app-service-networking-basics/README.md) |
-| 2 | All-native Azure pattern: Front Door WAF, hub firewall & private endpoints | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
-| 3 | Commercial WAF & next-generation firewall pattern (Imperva + NGFW) | Azure + Commercial | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
+| 2 (`P1`) | **Pattern P1:** All-native Azure — Private Origin (Front Door Premium WAF, Private Link, Hub Azure Firewall) | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
+| 3 (`P2`) | **Pattern P2:** All-native Azure — Locked Public Origin (Front Door Standard WAF, `X-Azure-FDID`, Hub Firewall) | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
+| 4 (`P3`) | **Pattern P3:** Third-party WAF & NGFW — Private Origin (Imperva + Palo Alto NGFW → Private Endpoint) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
+| 5 (`P4`) | **Pattern P4:** Third-party WAF & NGFW — Locked Public Origin (Imperva IP allowlist + custom header) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
 
 Want a different pattern next? [Request an episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml).
 
