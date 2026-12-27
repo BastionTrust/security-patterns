@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "westus2"
+    },
+    "webAppName": {
+      "value": "app-bt-p1-demo"
+    },
+    "keyVaultName": {
+      "value": "kv-bt-p1-demo"
+    },
+    "frontDoorProfileName": {
+      "value": "afd-bt-p1-demo"
+    },
+    "frontDoorEndpointName": {
+      "value": "ep-bt-p1-demo"
+    },
+    "wafPolicyName": {
+      "value": "wafbtp1demo"
+    }
+  }
+}

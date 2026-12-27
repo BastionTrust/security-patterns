@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and change the globally unique names before applying.
+resource_group_name      = "rg-bt-p1-demo"
+location                 = "westus2"
+web_app_name             = "app-bt-p1-demo"
+key_vault_name           = "kv-bt-p1-demo"
+front_door_profile_name  = "afd-bt-p1-demo"
+front_door_endpoint_name = "ep-bt-p1-demo"
+waf_policy_name          = "wafbtp1demo"

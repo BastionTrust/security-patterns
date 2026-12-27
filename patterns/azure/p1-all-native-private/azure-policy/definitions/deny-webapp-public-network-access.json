@@ -1,0 +1,57 @@
+{
+  "name": "bt-p1-webapp-public-network-access-disabled",
+  "properties": {
+    "displayName": "BastionTrust P1: Web Apps must disable public network access",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Pattern P1 keeps the origin private behind Azure Front Door Premium Private Link. In the live lab, approving the Front Door Private Link connection did not disable public network access automatically, so this policy checks that publicNetworkAccess on Microsoft.Web/sites is Disabled. App Service Environments are excluded.",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Web/sites"
+          },
+          {
+            "field": "Microsoft.Web/sites/hostingEnvironmentProfile.id",
+            "exists": "false"
+          },
+          {
+            "anyOf": [
+              {
+                "field": "Microsoft.Web/sites/publicNetworkAccess",
+                "exists": "false"
+              },
+              {
+                "field": "Microsoft.Web/sites/publicNetworkAccess",
+                "notEquals": "Disabled"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

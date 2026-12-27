@@ -1,0 +1,77 @@
+{
+  "name": "bt-p1-webapp-basic-auth-ftp-https",
+  "properties": {
+    "displayName": "BastionTrust P1: Web Apps must disable SCM/FTP basic authentication, disable FTPS, and require HTTPS",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Pattern P1 turns off username and password publishing. Non-compliant when an SCM or FTP basic publishing credentials policy allows basic authentication, when FTPS state is not Disabled, or when the Web App is not HTTPS only. Basic publishing credentials are child resources (scm and ftp); the built-in Azure Policy definitions 'App Service apps should have local authentication methods disabled for FTP and SCM deployments' additionally catch apps where those child resources were never created.",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Web/sites/basicPublishingCredentialsPolicies"
+              },
+              {
+                "field": "Microsoft.Web/sites/basicPublishingCredentialsPolicies/allow",
+                "notEquals": "false"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Web/sites"
+              },
+              {
+                "field": "kind",
+                "notContains": "functionapp"
+              },
+              {
+                "field": "Microsoft.Web/sites/httpsOnly",
+                "notEquals": "true"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Web/sites/config"
+              },
+              {
+                "field": "Microsoft.Web/sites/config/ftpsState",
+                "notEquals": "Disabled"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

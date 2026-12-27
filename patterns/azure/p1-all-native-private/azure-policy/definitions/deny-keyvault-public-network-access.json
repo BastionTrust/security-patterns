@@ -1,0 +1,59 @@
+{
+  "name": "bt-p1-keyvault-public-network-access-disabled",
+  "properties": {
+    "displayName": "BastionTrust P1: Key Vaults must disable public network access",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Pattern P1 reaches backend Key Vaults only through a private endpoint and the privatelink.vaultcore.azure.net private DNS zone. Non-compliant when publicNetworkAccess is not Disabled.",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.KeyVault/vaults"
+          },
+          {
+            "not": {
+              "field": "Microsoft.KeyVault/vaults/createMode",
+              "equals": "recover"
+            }
+          },
+          {
+            "anyOf": [
+              {
+                "field": "Microsoft.KeyVault/vaults/publicNetworkAccess",
+                "exists": "false"
+              },
+              {
+                "field": "Microsoft.KeyVault/vaults/publicNetworkAccess",
+                "notEquals": "Disabled"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

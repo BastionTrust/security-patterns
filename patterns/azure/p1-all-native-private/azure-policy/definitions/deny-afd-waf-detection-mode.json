@@ -1,0 +1,45 @@
+{
+  "name": "bt-p1-afd-waf-prevention-mode",
+  "properties": {
+    "displayName": "BastionTrust P1: Front Door WAF policies must run in Prevention mode",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "The Azure Front Door managed Default Rule Set is enabled in Detection mode by default, which logs matching requests but does not block them. Pattern P1 requires Prevention mode in production. Non-compliant when policySettings.mode is not Prevention.",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies"
+          },
+          {
+            "field": "Microsoft.Network/frontdoorWebApplicationFirewallPolicies/policySettings.mode",
+            "notEquals": "Prevention"
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

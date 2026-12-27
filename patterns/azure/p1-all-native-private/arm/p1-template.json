@@ -1,0 +1,907 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "BastionTrust",
+      "note": "Derived from the live-verified rg-bt-p1-lab ARM export (West US 2, December 26, 2026). Sanitized and parameterized; runtime-only child resources removed."
+    },
+    "pattern": "BastionTrust Pattern P1 - All-Native Azure, Private Origin"
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region for regional resources. Must be a region with Availability Zones (Front Door Private Link requirement)."
+      }
+    },
+    "hubVnetName": {
+      "type": "string",
+      "defaultValue": "vnet-bt-hub",
+      "metadata": {
+        "description": "Hub virtual network name."
+      }
+    },
+    "spokeVnetName": {
+      "type": "string",
+      "defaultValue": "vnet-bt-spoke",
+      "metadata": {
+        "description": "Spoke virtual network name."
+      }
+    },
+    "firewallName": {
+      "type": "string",
+      "defaultValue": "afw-bt-p1",
+      "metadata": {
+        "description": "Azure Firewall name."
+      }
+    },
+    "firewallPolicyName": {
+      "type": "string",
+      "defaultValue": "afwp-bt-p1",
+      "metadata": {
+        "description": "Azure Firewall Policy name."
+      }
+    },
+    "firewallPublicIpName": {
+      "type": "string",
+      "defaultValue": "pip-bt-afw",
+      "metadata": {
+        "description": "Standard public IP for Azure Firewall."
+      }
+    },
+    "spokeRouteTableName": {
+      "type": "string",
+      "defaultValue": "rt-bt-spoke-egress",
+      "metadata": {
+        "description": "Route table that sends spoke egress to the hub firewall."
+      }
+    },
+    "appServicePlanName": {
+      "type": "string",
+      "defaultValue": "asp-bt-p1",
+      "metadata": {
+        "description": "App Service plan name."
+      }
+    },
+    "webAppName": {
+      "type": "string",
+      "defaultValue": "app-bt-p1-demo",
+      "metadata": {
+        "description": "Globally unique Web App name (becomes <name>.azurewebsites.net)."
+      }
+    },
+    "keyVaultName": {
+      "type": "string",
+      "defaultValue": "kv-bt-p1-demo",
+      "metadata": {
+        "description": "Globally unique Key Vault name (3-24 characters)."
+      }
+    },
+    "keyVaultPrivateEndpointName": {
+      "type": "string",
+      "defaultValue": "pe-kv-bt-p1",
+      "metadata": {
+        "description": "Private endpoint for Key Vault."
+      }
+    },
+    "keyVaultPrivateDnsZoneName": {
+      "type": "string",
+      "defaultValue": "privatelink.vaultcore.azure.net",
+      "metadata": {
+        "description": "Private DNS zone for Key Vault private endpoints."
+      }
+    },
+    "frontDoorProfileName": {
+      "type": "string",
+      "defaultValue": "afd-bt-p1-demo",
+      "metadata": {
+        "description": "Azure Front Door Premium profile name."
+      }
+    },
+    "frontDoorEndpointName": {
+      "type": "string",
+      "defaultValue": "ep-bt-p1-demo",
+      "metadata": {
+        "description": "Globally unique Front Door endpoint name."
+      }
+    },
+    "wafPolicyName": {
+      "type": "string",
+      "defaultValue": "wafbtp1demo",
+      "metadata": {
+        "description": "Front Door WAF policy name (letters and numbers only)."
+      }
+    },
+    "firewallPrivateIp": {
+      "type": "string",
+      "defaultValue": "10.0.1.4",
+      "metadata": {
+        "description": "Private IP of Azure Firewall (first usable address in AzureFirewallSubnet)."
+      }
+    },
+    "linuxFxVersion": {
+      "type": "string",
+      "defaultValue": "PYTHON|3.11",
+      "metadata": {
+        "description": "Linux runtime stack for the Web App."
+      }
+    }
+  },
+  "variables": {},
+  "resources": [
+    {
+      "apiVersion": "2026-08-01-preview",
+      "kind": "frontdoor",
+      "location": "Global",
+      "name": "[parameters('frontDoorProfileName')]",
+      "properties": {
+        "originResponseTimeoutSeconds": 30
+      },
+      "sku": {
+        "name": "Premium_AzureFrontDoor"
+      },
+      "type": "Microsoft.Cdn/profiles"
+    },
+    {
+      "apiVersion": "2026-06-01-preview",
+      "location": "[parameters('location')]",
+      "name": "[parameters('keyVaultName')]",
+      "properties": {
+        "accessPolicies": [],
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "enabledForDeployment": false,
+        "enabledForDiskEncryption": false,
+        "enabledForTemplateDeployment": false,
+        "publicNetworkAccess": "Disabled",
+        "sku": {
+          "family": "A",
+          "name": "standard"
+        },
+        "softDeleteRetentionInDays": 90,
+        "tenantId": "[subscription().tenantId]",
+        "vaultUri": "[concat('https://', parameters('keyVaultName'), '.vault.azure.net/')]"
+      },
+      "type": "Microsoft.KeyVault/vaults"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "location": "[parameters('location')]",
+      "name": "[parameters('firewallPolicyName')]",
+      "properties": {
+        "sku": {
+          "tier": "Standard"
+        },
+        "threatIntelMode": "Alert"
+      },
+      "type": "Microsoft.Network/firewallPolicies"
+    },
+    {
+      "apiVersion": "2026-04-01",
+      "location": "Global",
+      "name": "[parameters('wafPolicyName')]",
+      "properties": {
+        "customRules": {
+          "rules": []
+        },
+        "managedRules": {
+          "exceptionsList": {
+            "exceptions": []
+          },
+          "managedRuleSets": [
+            {
+              "exclusions": [],
+              "ruleGroupOverrides": [],
+              "ruleSetAction": "Block",
+              "ruleSetType": "Microsoft_DefaultRuleSet",
+              "ruleSetVersion": "2.2"
+            },
+            {
+              "exclusions": [],
+              "ruleGroupOverrides": [],
+              "ruleSetAction": "Block",
+              "ruleSetType": "Microsoft_BotManagerRuleSet",
+              "ruleSetVersion": "1.1"
+            }
+          ]
+        },
+        "policySettings": {
+          "captchaExpirationInMinutes": 30,
+          "enabledState": "Enabled",
+          "javascriptChallengeExpirationInMinutes": 30,
+          "mode": "Prevention",
+          "requestBodyCheck": "Enabled"
+        }
+      },
+      "sku": {
+        "name": "Premium_AzureFrontDoor"
+      },
+      "type": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies"
+    },
+    {
+      "apiVersion": "2024-06-01",
+      "location": "global",
+      "name": "[parameters('keyVaultPrivateDnsZoneName')]",
+      "properties": {},
+      "type": "Microsoft.Network/privateDnsZones"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "location": "[parameters('location')]",
+      "name": "[parameters('firewallPublicIpName')]",
+      "properties": {
+        "ddosSettings": {
+          "protectionMode": "VirtualNetworkInherited"
+        },
+        "idleTimeoutInMinutes": 4,
+        "ipTags": [],
+        "publicIPAddressVersion": "IPv4",
+        "publicIPAllocationMethod": "Static"
+      },
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "type": "Microsoft.Network/publicIPAddresses"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "location": "[parameters('location')]",
+      "name": "[parameters('spokeRouteTableName')]",
+      "properties": {
+        "disableBgpRoutePropagation": false,
+        "routes": [
+          {
+            "id": "[resourceId('Microsoft.Network/routeTables/routes', parameters('spokeRouteTableName'), 'default-to-afw')]",
+            "name": "default-to-afw",
+            "properties": {
+              "addressPrefix": "0.0.0.0/0",
+              "nextHopIpAddress": "[parameters('firewallPrivateIp')]",
+              "nextHopType": "VirtualAppliance"
+            }
+          }
+        ]
+      },
+      "type": "Microsoft.Network/routeTables",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/azureFirewalls', parameters('firewallName'))]"
+      ]
+    },
+    {
+      "apiVersion": "2025-03-01",
+      "kind": "linux",
+      "location": "[parameters('location')]",
+      "name": "[parameters('appServicePlanName')]",
+      "properties": {
+        "asyncScalingEnabled": false,
+        "elasticScaleEnabled": false,
+        "hyperV": false,
+        "isCustomMode": false,
+        "isSpot": false,
+        "isXenon": false,
+        "maximumElasticWorkerCount": 1,
+        "perSiteScaling": false,
+        "reserved": true,
+        "targetWorkerCount": 0,
+        "targetWorkerSizeId": 0,
+        "zoneRedundant": false
+      },
+      "sku": {
+        "capacity": 1,
+        "family": "B",
+        "name": "B1",
+        "size": "B1",
+        "tier": "Basic"
+      },
+      "type": "Microsoft.Web/serverfarms"
+    },
+    {
+      "apiVersion": "2026-08-01-preview",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cdn/profiles', parameters('frontDoorProfileName'))]"
+      ],
+      "location": "Global",
+      "name": "[concat(parameters('frontDoorProfileName'), '/', parameters('frontDoorEndpointName'))]",
+      "properties": {
+        "enabledState": "Enabled",
+        "enforceMtls": "Disabled"
+      },
+      "type": "Microsoft.Cdn/profiles/afdendpoints"
+    },
+    {
+      "apiVersion": "2026-08-01-preview",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cdn/profiles', parameters('frontDoorProfileName'))]"
+      ],
+      "name": "[concat(parameters('frontDoorProfileName'), '/og-webapp')]",
+      "properties": {
+        "healthProbeSettings": {
+          "probeIntervalInSeconds": 60,
+          "probePath": "/",
+          "probeProtocol": "Https",
+          "probeRequestType": "GET"
+        },
+        "loadBalancingSettings": {
+          "additionalLatencyInMilliseconds": 0,
+          "sampleSize": 4,
+          "successfulSamplesRequired": 3
+        },
+        "sessionAffinityState": "Disabled"
+      },
+      "type": "Microsoft.Cdn/profiles/origingroups"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/firewallPolicies', parameters('firewallPolicyName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[concat(parameters('firewallPolicyName'), '/rcg-egress')]",
+      "properties": {
+        "priority": 200,
+        "ruleCollections": [
+          {
+            "action": {
+              "type": "Allow"
+            },
+            "name": "allow-https-egress",
+            "priority": 200,
+            "ruleCollectionType": "FirewallPolicyFilterRuleCollection",
+            "rules": [
+              {
+                "destinationAddresses": [],
+                "fqdnTags": [],
+                "httpHeadersToInsert": [],
+                "ipv6Rule": false,
+                "name": "allow-web-test",
+                "protocols": [
+                  {
+                    "port": 443,
+                    "protocolType": "Https"
+                  },
+                  {
+                    "port": 80,
+                    "protocolType": "Http"
+                  }
+                ],
+                "ruleType": "ApplicationRule",
+                "sourceAddresses": [
+                  "10.1.1.0/24"
+                ],
+                "sourceIpGroups": [],
+                "targetFqdns": [
+                  "ifconfig.me",
+                  "api.ipify.org",
+                  "learn.microsoft.com",
+                  "*.azurewebsites.net"
+                ],
+                "targetUrls": [],
+                "terminateTLS": false,
+                "webCategories": []
+              }
+            ]
+          }
+        ]
+      },
+      "type": "Microsoft.Network/firewallPolicies/ruleCollectionGroups"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "location": "[parameters('location')]",
+      "name": "[parameters('hubVnetName')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.0.0.0/16"
+          ]
+        },
+        "enableDdosProtection": false,
+        "privateEndpointVNetPolicies": "Disabled",
+        "subnets": [
+          {
+            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('hubVnetName'), 'AzureFirewallSubnet')]",
+            "name": "AzureFirewallSubnet",
+            "properties": {
+              "addressPrefix": "10.0.1.0/26",
+              "defaultOutboundAccess": false,
+              "delegations": [],
+              "privateEndpointNetworkPolicies": "Disabled",
+              "privateLinkServiceNetworkPolicies": "Enabled"
+            }
+          }
+        ]
+      },
+      "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "apiVersion": "2025-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[concat(parameters('webAppName'), '/ftp')]",
+      "properties": {
+        "allow": false
+      },
+      "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies"
+    },
+    {
+      "apiVersion": "2025-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[concat(parameters('webAppName'), '/scm')]",
+      "properties": {
+        "allow": false
+      },
+      "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies"
+    },
+    {
+      "apiVersion": "2025-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[concat(parameters('webAppName'), '/web')]",
+      "properties": {
+        "acrUseManagedIdentityCreds": false,
+        "alwaysOn": false,
+        "autoHealEnabled": false,
+        "azureStorageAccounts": {},
+        "defaultDocuments": [
+          "Default.htm",
+          "Default.html",
+          "Default.asp",
+          "index.htm",
+          "index.html",
+          "iisstart.htm",
+          "default.aspx",
+          "index.php",
+          "hostingstart.html"
+        ],
+        "detailedErrorLoggingEnabled": false,
+        "elasticWebAppScaleLimit": 0,
+        "experiments": {
+          "rampUpRules": []
+        },
+        "ftpsState": "Disabled",
+        "functionsRuntimeScaleMonitoringEnabled": false,
+        "http20Enabled": false,
+        "http20ProxyFlag": 0,
+        "httpLoggingEnabled": false,
+        "ipSecurityRestrictions": [
+          {
+            "action": "Allow",
+            "description": "Allow all access",
+            "ipAddress": "Any",
+            "name": "Allow all",
+            "priority": 2147483647
+          }
+        ],
+        "linuxFxVersion": "[parameters('linuxFxVersion')]",
+        "loadBalancing": "LeastRequests",
+        "localMySqlEnabled": false,
+        "logsDirectorySizeLimit": 35,
+        "managedPipelineMode": "Integrated",
+        "minTlsVersion": "1.2",
+        "minimumElasticInstanceCount": 1,
+        "netFrameworkVersion": "v4.0",
+        "numberOfWorkers": 1,
+        "preWarmedInstanceCount": 0,
+        "publicNetworkAccess": "Disabled",
+        "remoteDebuggingEnabled": false,
+        "remoteDebuggingVersion": "VS2022",
+        "requestTracingEnabled": false,
+        "scmIpSecurityRestrictions": [
+          {
+            "action": "Allow",
+            "description": "Allow all access",
+            "ipAddress": "Any",
+            "name": "Allow all",
+            "priority": 2147483647
+          }
+        ],
+        "scmIpSecurityRestrictionsUseMain": false,
+        "scmMinTlsVersion": "1.2",
+        "scmType": "None",
+        "use32BitWorkerProcess": true,
+        "virtualApplications": [
+          {
+            "physicalPath": "site\\wwwroot",
+            "preloadEnabled": false,
+            "virtualPath": "/"
+          }
+        ],
+        "vnetPrivatePortsCount": 0,
+        "vnetRouteAllEnabled": true,
+        "webSocketsEnabled": false
+      },
+      "type": "Microsoft.Web/sites/config"
+    },
+    {
+      "apiVersion": "2024-06-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateDnsZones', parameters('keyVaultPrivateDnsZoneName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+      ],
+      "location": "global",
+      "name": "[concat(parameters('keyVaultPrivateDnsZoneName'), '/link-kv-spoke')]",
+      "properties": {
+        "registrationEnabled": false,
+        "resolutionPolicy": "Default",
+        "virtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+        }
+      },
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-pe')]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[parameters('keyVaultPrivateEndpointName')]",
+      "properties": {
+        "billingSku": "PayAsYouGo",
+        "customDnsConfigs": [],
+        "ipConfigurations": [],
+        "ipVersionType": "IPv4",
+        "manualPrivateLinkServiceConnections": [],
+        "privateLinkServiceConnections": [
+          {
+            "id": "[concat(resourceId('Microsoft.Network/privateEndpoints', parameters('keyVaultPrivateEndpointName')), '/privateLinkServiceConnections/conn-kv-bt-p1')]",
+            "name": "conn-kv-bt-p1",
+            "properties": {
+              "groupIds": [
+                "vault"
+              ],
+              "privateLinkServiceConnectionState": {
+                "actionsRequired": "None",
+                "status": "Approved"
+              },
+              "privateLinkServiceId": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]"
+            }
+          }
+        ],
+        "subnet": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-pe')]"
+        }
+      },
+      "type": "Microsoft.Network/privateEndpoints"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateEndpoints', parameters('keyVaultPrivateEndpointName'))]",
+        "[resourceId('Microsoft.Network/privateDnsZones', parameters('keyVaultPrivateDnsZoneName'))]"
+      ],
+      "name": "[concat(parameters('keyVaultPrivateEndpointName'), '/dzg-kv')]",
+      "properties": {
+        "privateDnsZoneConfigs": [
+          {
+            "name": "vault",
+            "properties": {
+              "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', parameters('keyVaultPrivateDnsZoneName'))]"
+            }
+          }
+        ]
+      },
+      "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/routeTables', parameters('spokeRouteTableName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[parameters('spokeVnetName')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.1.0.0/16"
+          ]
+        },
+        "enableDdosProtection": false,
+        "privateEndpointVNetPolicies": "Disabled",
+        "subnets": [
+          {
+            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-pe')]",
+            "name": "snet-pe",
+            "properties": {
+              "addressPrefix": "10.1.2.0/24",
+              "defaultOutboundAccess": false,
+              "delegations": [],
+              "privateEndpointNetworkPolicies": "Disabled",
+              "privateLinkServiceNetworkPolicies": "Enabled"
+            }
+          },
+          {
+            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]",
+            "name": "snet-app-int",
+            "properties": {
+              "addressPrefix": "10.1.1.0/24",
+              "defaultOutboundAccess": false,
+              "delegations": [
+                {
+                  "id": "[concat(resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int'), '/delegations/0')]",
+                  "name": "0",
+                  "properties": {
+                    "serviceName": "Microsoft.Web/serverFarms"
+                  },
+                  "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
+                }
+              ],
+              "privateEndpointNetworkPolicies": "Disabled",
+              "privateLinkServiceNetworkPolicies": "Enabled",
+              "routeTable": {
+                "id": "[resourceId('Microsoft.Network/routeTables', parameters('spokeRouteTableName'))]"
+              }
+            }
+          }
+        ]
+      },
+      "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "apiVersion": "2025-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]"
+      ],
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "kind": "app,linux",
+      "location": "[parameters('location')]",
+      "name": "[parameters('webAppName')]",
+      "properties": {
+        "clientAffinityEnabled": true,
+        "clientAffinityProxyEnabled": false,
+        "clientCertEnabled": false,
+        "clientCertMode": "Required",
+        "containerSize": 0,
+        "dailyMemoryTimeQuota": 0,
+        "dnsConfiguration": {},
+        "enabled": true,
+        "endToEndEncryptionEnabled": false,
+        "hostNameSslStates": [
+          {
+            "hostType": "Standard",
+            "name": "[concat(parameters('webAppName'), '.azurewebsites.net')]",
+            "sslState": "Disabled"
+          },
+          {
+            "hostType": "Repository",
+            "name": "[concat(parameters('webAppName'), '.scm.azurewebsites.net')]",
+            "sslState": "Disabled"
+          }
+        ],
+        "hostNamesDisabled": false,
+        "httpsOnly": true,
+        "hyperV": false,
+        "ipMode": "IPv4",
+        "isXenon": false,
+        "keyVaultReferenceIdentity": "SystemAssigned",
+        "outboundVnetRouting": {
+          "allTraffic": false,
+          "applicationTraffic": true,
+          "backupRestoreTraffic": false,
+          "contentShareTraffic": false,
+          "imagePullTraffic": false
+        },
+        "publicNetworkAccess": "Disabled",
+        "redundancyMode": "None",
+        "reserved": true,
+        "scmSiteAlsoStopped": false,
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]",
+        "siteConfig": {
+          "acrUseManagedIdentityCreds": false,
+          "alwaysOn": false,
+          "functionAppScaleLimit": 0,
+          "http20Enabled": false,
+          "linuxFxVersion": "[parameters('linuxFxVersion')]",
+          "minimumElasticInstanceCount": 1,
+          "numberOfWorkers": 1,
+          "vnetRouteAllEnabled": true,
+          "ftpsState": "Disabled",
+          "minTlsVersion": "1.2"
+        },
+        "storageAccountRequired": false,
+        "virtualNetworkSubnetId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]"
+      },
+      "type": "Microsoft.Web/sites"
+    },
+    {
+      "apiVersion": "2026-08-01-preview",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cdn/profiles/afdendpoints', parameters('frontDoorProfileName'), parameters('frontDoorEndpointName'))]",
+        "[resourceId('Microsoft.Cdn/profiles', parameters('frontDoorProfileName'))]",
+        "[resourceId('Microsoft.Cdn/profiles/origingroups', parameters('frontDoorProfileName'), 'og-webapp')]"
+      ],
+      "name": "[concat(parameters('frontDoorProfileName'), '/', parameters('frontDoorEndpointName'), '/route-default')]",
+      "properties": {
+        "customDomains": [],
+        "enabledState": "Enabled",
+        "forwardingProtocol": "HttpsOnly",
+        "grpcState": "Disabled",
+        "httpsRedirect": "Enabled",
+        "linkToDefaultDomain": "Enabled",
+        "originGroup": {
+          "id": "[resourceId('Microsoft.Cdn/profiles/origingroups', parameters('frontDoorProfileName'), 'og-webapp')]"
+        },
+        "patternsToMatch": [
+          "/*"
+        ],
+        "ruleSets": [],
+        "supportedProtocols": [
+          "Https"
+        ]
+      },
+      "type": "Microsoft.Cdn/profiles/afdendpoints/routes"
+    },
+    {
+      "apiVersion": "2026-08-01-preview",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cdn/profiles/origingroups', parameters('frontDoorProfileName'), 'og-webapp')]",
+        "[resourceId('Microsoft.Cdn/profiles', parameters('frontDoorProfileName'))]",
+        "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+      ],
+      "name": "[concat(parameters('frontDoorProfileName'), '/og-webapp/orig-webapp')]",
+      "properties": {
+        "certificateNameCheckValidationMode": "OriginHostname",
+        "enabledState": "Enabled",
+        "enforceCertificateNameCheck": true,
+        "hostName": "[concat(parameters('webAppName'), '.azurewebsites.net')]",
+        "httpPort": 80,
+        "httpsPort": 443,
+        "originHostHeader": "[concat(parameters('webAppName'), '.azurewebsites.net')]",
+        "priority": 1,
+        "sharedPrivateLinkResource": {
+          "groupId": "sites",
+          "privateLink": {
+            "id": "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+          },
+          "privateLinkLocation": "[parameters('location')]",
+          "requestMessage": "BastionTrust P1 - approve this Front Door Private Link connection"
+        },
+        "weight": 1000
+      },
+      "type": "Microsoft.Cdn/profiles/origingroups/origins"
+    },
+    {
+      "apiVersion": "2026-08-01-preview",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cdn/profiles', parameters('frontDoorProfileName'))]",
+        "[resourceId('Microsoft.Network/frontdoorwebapplicationfirewallpolicies', parameters('wafPolicyName'))]",
+        "[resourceId('Microsoft.Cdn/profiles/afdendpoints', parameters('frontDoorProfileName'), parameters('frontDoorEndpointName'))]"
+      ],
+      "name": "[concat(parameters('frontDoorProfileName'), '/sp-waf-p1')]",
+      "properties": {
+        "parameters": {
+          "associations": [
+            {
+              "domains": [
+                {
+                  "id": "[resourceId('Microsoft.Cdn/profiles/afdendpoints', parameters('frontDoorProfileName'), parameters('frontDoorEndpointName'))]",
+                  "isActive": true
+                }
+              ],
+              "patternsToMatch": [
+                "/*"
+              ],
+              "routes": null
+            }
+          ],
+          "isProfileLevel": false,
+          "type": "WebApplicationFirewall",
+          "wafPolicy": {
+            "id": "[resourceId('Microsoft.Network/frontdoorwebapplicationfirewallpolicies', parameters('wafPolicyName'))]"
+          }
+        }
+      },
+      "type": "Microsoft.Cdn/profiles/securitypolicies"
+    },
+    {
+      "apiVersion": "2026-03-01",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses', parameters('firewallPublicIpName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('hubVnetName'), 'AzureFirewallSubnet')]",
+        "[resourceId('Microsoft.Network/firewallPolicies', parameters('firewallPolicyName'))]"
+      ],
+      "location": "[parameters('location')]",
+      "name": "[parameters('firewallName')]",
+      "properties": {
+        "additionalProperties": {},
+        "applicationRuleCollections": [],
+        "firewallPolicy": {
+          "id": "[resourceId('Microsoft.Network/firewallPolicies', parameters('firewallPolicyName'))]"
+        },
+        "ipConfigurations": [
+          {
+            "id": "[concat(resourceId('Microsoft.Network/azureFirewalls', parameters('firewallName')), '/azureFirewallIpConfigurations/afw-ipconfig')]",
+            "name": "afw-ipconfig",
+            "properties": {
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', parameters('firewallPublicIpName'))]"
+              },
+              "subnet": {
+                "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('hubVnetName'), 'AzureFirewallSubnet')]"
+              }
+            }
+          }
+        ],
+        "natRuleCollections": [],
+        "networkRuleCollections": [],
+        "sku": {
+          "name": "AZFW_VNet",
+          "tier": "Standard"
+        },
+        "threatIntelMode": "Alert"
+      },
+      "type": "Microsoft.Network/azureFirewalls"
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2026-03-01",
+      "name": "[concat(parameters('hubVnetName'), '/peer-hub-to-spoke')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('hubVnetName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+      ],
+      "properties": {
+        "allowForwardedTraffic": true,
+        "allowGatewayTransit": false,
+        "allowVirtualNetworkAccess": true,
+        "doNotVerifyRemoteGateways": false,
+        "peerCompleteVnets": true,
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+        },
+        "useRemoteGateways": false
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2026-03-01",
+      "name": "[concat(parameters('spokeVnetName'), '/peer-spoke-to-hub')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('hubVnetName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+      ],
+      "properties": {
+        "allowForwardedTraffic": true,
+        "allowGatewayTransit": false,
+        "allowVirtualNetworkAccess": true,
+        "doNotVerifyRemoteGateways": false,
+        "peerCompleteVnets": true,
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', parameters('hubVnetName'))]"
+        },
+        "useRemoteGateways": false
+      }
+    }
+  ],
+  "outputs": {
+    "frontDoorEndpointHostName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Cdn/profiles/afdendpoints', parameters('frontDoorProfileName'), parameters('frontDoorEndpointName')), '2026-08-01-preview').hostName]"
+    },
+    "webAppDefaultHostName": {
+      "type": "string",
+      "value": "[concat(parameters('webAppName'), '.azurewebsites.net')]"
+    },
+    "postDeployStep": {
+      "type": "string",
+      "value": "Approve the pending Front Door private endpoint connection on the Web App (Networking > Private endpoints), then confirm Public network access is Disabled."
+    },
+    "webAppManagedIdentityPrincipalId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2025-03-01', 'full').identity.principalId]"
+    }
+  }
+}

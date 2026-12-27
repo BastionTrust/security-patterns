@@ -1,0 +1,77 @@
+{
+  "name": "bt-p1-webapp-vnet-route-all",
+  "properties": {
+    "displayName": "BastionTrust P1: Web Apps must route all outbound traffic through VNet integration",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Pattern P1 sends App Service outbound traffic into the spoke VNet so the route table can steer it to the hub Azure Firewall. Without Route All, internet-bound traffic leaves the app directly. Uses vnetRouteAllEnabled for API versions before 2024-11-01 and outboundVnetRouting for later versions, matching the built-in Azure Policy logic.",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Web/sites"
+          },
+          {
+            "field": "kind",
+            "notContains": "functionapp"
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "value": "[requestContext().apiVersion]",
+                    "less": "2024-11-01"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/vnetRouteAllEnabled",
+                    "notEquals": "true"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "value": "[requestContext().apiVersion]",
+                    "greaterOrEquals": "2024-11-01"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/outboundVnetRouting.applicationTraffic",
+                    "notEquals": "true"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/outboundVnetRouting.allTraffic",
+                    "notEquals": "true"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

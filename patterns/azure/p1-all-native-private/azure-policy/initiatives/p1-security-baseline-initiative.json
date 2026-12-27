@@ -1,0 +1,96 @@
+{
+  "name": "bt-p1-security-baseline",
+  "properties": {
+    "displayName": "BastionTrust Pattern P1 security baseline",
+    "policyType": "Custom",
+    "description": "Guardrails for Pattern P1 (All-Native Azure, Private Origin): Web App and Key Vault public network access disabled, SCM/FTP basic authentication and FTPS disabled, HTTPS only, VNet Route All enabled, and Front Door WAF in Prevention mode. The effect parameter defaults to Audit so teams can review compliance before switching to Deny. Each policyDefinitions entry references its custom definition by name; replace <scope> with the subscription or management group scope where the definitions were created (see azure-policy/README.md).",
+    "metadata": {
+      "category": "BastionTrust Pattern P1",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "defaultValue": "Audit",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+        }
+      }
+    },
+    "policyDefinitions": [
+      {
+        "policyDefinitionReferenceId": "p1-webapp-public-network-access",
+        "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p1-webapp-public-network-access-disabled",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        },
+        "groupNames": [
+          "p1"
+        ]
+      },
+      {
+        "policyDefinitionReferenceId": "p1-webapp-basic-auth-ftp-https",
+        "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p1-webapp-basic-auth-ftp-https",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        },
+        "groupNames": [
+          "p1"
+        ]
+      },
+      {
+        "policyDefinitionReferenceId": "p1-webapp-vnet-route-all",
+        "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p1-webapp-vnet-route-all",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        },
+        "groupNames": [
+          "p1"
+        ]
+      },
+      {
+        "policyDefinitionReferenceId": "p1-keyvault-public-network-access",
+        "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p1-keyvault-public-network-access-disabled",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        },
+        "groupNames": [
+          "p1"
+        ]
+      },
+      {
+        "policyDefinitionReferenceId": "p1-afd-waf-prevention-mode",
+        "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p1-afd-waf-prevention-mode",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        },
+        "groupNames": [
+          "p1"
+        ]
+      }
+    ],
+    "policyDefinitionGroups": [
+      {
+        "name": "p1",
+        "displayName": "Pattern P1 guardrails",
+        "description": "Controls verified in the BastionTrust P1 live lab."
+      }
+    ]
+  }
+}
