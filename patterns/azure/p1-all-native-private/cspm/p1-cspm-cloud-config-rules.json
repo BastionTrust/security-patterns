@@ -1,0 +1,275 @@
+{
+  "pattern": "P1",
+  "title": "BastionTrust Pattern P1 CSPM Cloud Configuration Rules",
+  "purpose": "Continuous posture-drift detection for Pattern P1 (All-native Azure, Private Origin: Azure Front Door Premium WAF, Private Link origin, private App Service, hub Azure Firewall, private Key Vault). Azure Policy provides preventive guardrails; these Cloud Configuration Rules (CCRs) are the detective layer for Cloud Security Posture Management (CSPM) tools such as Microsoft Defender for Cloud, Wiz, Prisma Cloud, and Orca Security.",
+  "evaluation": "Evaluate after deployment and continuously. A rule fails when the observed value differs from expected. Severity reflects the impact of drift on the P1 security boundary.",
+  "rules": [
+    {
+      "id": "BT-P1-CCR-001",
+      "title": "Front Door profile is Premium",
+      "resourceType": "Microsoft.Cdn/profiles",
+      "property": "sku.name",
+      "expected": "Premium_AzureFrontDoor",
+      "severity": "High",
+      "rationale": "Managed WAF rule sets, bot protection, and Private Link origins require Premium."
+    },
+    {
+      "id": "BT-P1-CCR-002",
+      "title": "Front Door WAF policy is enabled and in Prevention mode",
+      "resourceType": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies",
+      "property": "properties.policySettings.mode / enabledState",
+      "expected": "Prevention / Enabled",
+      "severity": "Critical",
+      "rationale": "The managed Default Rule Set starts in Detection mode, which logs attacks without blocking them."
+    },
+    {
+      "id": "BT-P1-CCR-003",
+      "title": "WAF has Default Rule Set 2.2 and Bot Manager 1.1 in Block",
+      "resourceType": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies",
+      "property": "properties.managedRules.managedRuleSets",
+      "expected": "Microsoft_DefaultRuleSet 2.2 (Block) and Microsoft_BotManagerRuleSet 1.1 (Block)",
+      "severity": "High",
+      "rationale": "Layer 7 inspection and bot protection at the edge, matching the live lab."
+    },
+    {
+      "id": "BT-P1-CCR-004",
+      "title": "WAF policy is attached to the Front Door endpoint",
+      "resourceType": "Microsoft.Cdn/profiles/securitypolicies",
+      "property": "properties.parameters.associations",
+      "expected": "Front Door endpoint associated with patterns /*",
+      "severity": "High",
+      "rationale": "An unattached WAF policy inspects nothing."
+    },
+    {
+      "id": "BT-P1-CCR-005",
+      "title": "Front Door origin uses Private Link",
+      "resourceType": "Microsoft.Cdn/profiles/origingroups/origins",
+      "property": "properties.sharedPrivateLinkResource.groupId",
+      "expected": "sites",
+      "severity": "High",
+      "rationale": "A public origin would bypass the private origin design."
+    },
+    {
+      "id": "BT-P1-CCR-006",
+      "title": "Front Door origin host header is set to the app host name",
+      "resourceType": "Microsoft.Cdn/profiles/origingroups/origins",
+      "property": "properties.originHostHeader",
+      "expected": "<app-name>.azurewebsites.net (explicit, not blank)",
+      "severity": "Medium",
+      "rationale": "A blank origin host header forwards the incoming custom domain, which breaks routing unless that domain is bound on the app."
+    },
+    {
+      "id": "BT-P1-CCR-007",
+      "title": "Front Door Private Link connection on the Web App is approved",
+      "resourceType": "Microsoft.Web/sites/privateEndpointConnections",
+      "property": "properties.privateLinkServiceConnectionState.status",
+      "expected": "Approved",
+      "severity": "High",
+      "rationale": "Front Door Private Link connections are never auto-approved; a pending connection means Front Door cannot reach the private origin."
+    },
+    {
+      "id": "BT-P1-CCR-008",
+      "title": "Front Door route redirects to HTTPS and forwards over HTTPS only",
+      "resourceType": "Microsoft.Cdn/profiles/afdendpoints/routes",
+      "property": "properties.httpsRedirect / supportedProtocols / forwardingProtocol",
+      "expected": "Enabled / Https / HttpsOnly",
+      "severity": "Medium",
+      "rationale": "Keeps client traffic on HTTPS end to end."
+    },
+    {
+      "id": "BT-P1-CCR-009",
+      "title": "Web App public network access is disabled",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.publicNetworkAccess",
+      "expected": "Disabled",
+      "severity": "Critical",
+      "rationale": "In the live lab, approving the Front Door Private Link connection did not disable public network access automatically. The origin must be reachable only through the Front Door Private Link origin."
+    },
+    {
+      "id": "BT-P1-CCR-010",
+      "title": "Web App requires HTTPS and TLS 1.2 or later",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.httpsOnly / siteConfig.minTlsVersion",
+      "expected": "true / 1.2 or later",
+      "severity": "High",
+      "rationale": "Protects data in transit."
+    },
+    {
+      "id": "BT-P1-CCR-011",
+      "title": "FTPS is disabled",
+      "resourceType": "Microsoft.Web/sites/config",
+      "property": "properties.ftpsState",
+      "expected": "Disabled",
+      "severity": "Medium",
+      "rationale": "Removes an unused publishing channel."
+    },
+    {
+      "id": "BT-P1-CCR-012",
+      "title": "SCM and FTP basic authentication are disabled",
+      "resourceType": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+      "property": "properties.allow (scm and ftp)",
+      "expected": "false",
+      "severity": "High",
+      "rationale": "Removes username and password publishing credentials."
+    },
+    {
+      "id": "BT-P1-CCR-013",
+      "title": "Web App has a system-assigned managed identity",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "identity.type",
+      "expected": "SystemAssigned (or a managed identity that includes SystemAssigned)",
+      "severity": "Medium",
+      "rationale": "The app authenticates to Key Vault with its managed identity instead of stored secrets."
+    },
+    {
+      "id": "BT-P1-CCR-014",
+      "title": "Web App uses regional VNet integration with Route All",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.virtualNetworkSubnetId / properties.vnetRouteAllEnabled or siteConfig.vnetRouteAllEnabled",
+      "expected": "snet-app-int / true",
+      "severity": "High",
+      "rationale": "Outbound traffic must enter the spoke so the route table can send it to the hub firewall."
+    },
+    {
+      "id": "BT-P1-CCR-015",
+      "title": "Integration subnet is delegated to App Service",
+      "resourceType": "Microsoft.Network/virtualNetworks/subnets",
+      "property": "snet-app-int properties.delegations[].properties.serviceName",
+      "expected": "Microsoft.Web/serverFarms",
+      "severity": "Medium",
+      "rationale": "Regional VNet integration requires a dedicated subnet delegated to Microsoft.Web/serverFarms."
+    },
+    {
+      "id": "BT-P1-CCR-016",
+      "title": "Integration subnet routes 0.0.0.0/0 to the hub Azure Firewall",
+      "resourceType": "Microsoft.Network/routeTables",
+      "property": "properties.routes[name=default-to-afw]",
+      "expected": "0.0.0.0/0, VirtualAppliance, hub firewall private IP; route table attached to snet-app-int",
+      "severity": "High",
+      "rationale": "Without the user-defined route, egress bypasses firewall inspection."
+    },
+    {
+      "id": "BT-P1-CCR-017",
+      "title": "Integration subnet has default outbound access disabled",
+      "resourceType": "Microsoft.Network/virtualNetworks/subnets",
+      "property": "snet-app-int properties.defaultOutboundAccess",
+      "expected": "false",
+      "severity": "Medium",
+      "rationale": "Private subnet, as deployed in the lab."
+    },
+    {
+      "id": "BT-P1-CCR-018",
+      "title": "Hub and spoke peerings are connected",
+      "resourceType": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "property": "properties.peeringState",
+      "expected": "Connected (both directions)",
+      "severity": "High",
+      "rationale": "Egress to the hub firewall depends on peering."
+    },
+    {
+      "id": "BT-P1-CCR-019",
+      "title": "Firewall policy allows only the approved egress destinations",
+      "resourceType": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
+      "property": "application rules targetFqdns",
+      "expected": "Approved FQDN allowlist only",
+      "severity": "High",
+      "rationale": "Detects wildcard or unapproved egress destinations. The lab allowlist was a test list and must be replaced with the application's approved destinations."
+    },
+    {
+      "id": "BT-P1-CCR-020",
+      "title": "Key Vault public network access is disabled",
+      "resourceType": "Microsoft.KeyVault/vaults",
+      "property": "properties.publicNetworkAccess",
+      "expected": "Disabled",
+      "severity": "Critical",
+      "rationale": "Backend secrets must be reachable only through the private endpoint."
+    },
+    {
+      "id": "BT-P1-CCR-021",
+      "title": "Key Vault uses RBAC authorization",
+      "resourceType": "Microsoft.KeyVault/vaults",
+      "property": "properties.enableRbacAuthorization",
+      "expected": "true",
+      "severity": "High",
+      "rationale": "Access is granted through Azure RBAC roles, such as Key Vault Secrets User for the Web App identity, instead of vault access policies."
+    },
+    {
+      "id": "BT-P1-CCR-022",
+      "title": "Key Vault private endpoint is approved in the private endpoint subnet",
+      "resourceType": "Microsoft.Network/privateEndpoints",
+      "property": "properties.subnet.id / privateLinkServiceConnections[].properties.groupIds / privateLinkServiceConnectionState.status",
+      "expected": "snet-pe / vault / Approved",
+      "severity": "High",
+      "rationale": "The app reaches Key Vault through its own private endpoint with a private IP in the spoke VNet."
+    },
+    {
+      "id": "BT-P1-CCR-023",
+      "title": "Key Vault private DNS zone is linked to the spoke VNet",
+      "resourceType": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "property": "privatelink.vaultcore.azure.net link properties.virtualNetwork / registrationEnabled",
+      "expected": "Spoke VNet linked / false",
+      "severity": "High",
+      "rationale": "Without the linked zone, the vault host name resolves to its public address and private access fails."
+    },
+    {
+      "id": "BT-P1-CCR-024",
+      "title": "Key Vault private endpoint has a private DNS zone group",
+      "resourceType": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "property": "properties.privateDnsZoneConfigs[].properties.privateDnsZoneId",
+      "expected": "privatelink.vaultcore.azure.net",
+      "severity": "Medium",
+      "rationale": "Keeps the private endpoint A record in the private DNS zone in sync."
+    },
+    {
+      "id": "BT-P1-CCR-025",
+      "title": "Front Door diagnostic settings send logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "logs enabled on Microsoft.Cdn/profiles (Front Door access logs and WAF logs)",
+      "expected": "Configured with a Log Analytics workspace destination (Microsoft Sentinel enabled on that workspace)",
+      "severity": "High",
+      "rationale": "Detective visibility for WAF blocks and requests served at the edge. Diagnostic settings were not deployed in the lab."
+    },
+    {
+      "id": "BT-P1-CCR-026",
+      "title": "App Service diagnostic settings send logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "logs enabled on Microsoft.Web/sites (HTTP logs and audit logs)",
+      "expected": "Configured with a Log Analytics workspace destination (Microsoft Sentinel enabled on that workspace)",
+      "severity": "High",
+      "rationale": "Detective visibility for requests that reach the origin and for configuration changes. Diagnostic settings were not deployed in the lab."
+    },
+    {
+      "id": "BT-P1-CCR-027",
+      "title": "Azure Firewall diagnostic settings send logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "logs enabled on Microsoft.Network/azureFirewalls (application rule logs)",
+      "expected": "Configured with a Log Analytics workspace destination (Microsoft Sentinel enabled on that workspace)",
+      "severity": "High",
+      "rationale": "Detective visibility for allowed and denied egress. Diagnostic settings were not deployed in the lab."
+    },
+    {
+      "id": "BT-P1-CCR-028",
+      "title": "Key Vault diagnostic settings send audit logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "logs enabled on Microsoft.KeyVault/vaults (AuditEvent)",
+      "expected": "Configured with a Log Analytics workspace destination (Microsoft Sentinel enabled on that workspace)",
+      "severity": "High",
+      "rationale": "Detective visibility for secret access and denied requests to the vault. Diagnostic settings were not deployed in the lab."
+    },
+    {
+      "id": "BT-P1-CCR-029",
+      "title": "Microsoft Defender for Cloud plans are enabled",
+      "resourceType": "Microsoft.Security/pricings",
+      "property": "pricingTier for Defender CSPM, App Service, and Key Vault",
+      "expected": "Standard",
+      "severity": "Medium",
+      "rationale": "Defender CSPM adds posture assessment and attack path analysis; the App Service and Key Vault plans add threat detection for the origin and the secrets backend. Defender plans were not enabled as part of the lab deployment."
+    }
+  ],
+  "platformMapping": {
+    "Microsoft Defender for Cloud": "Use Defender CSPM and custom recommendations or Azure Policy compliance surfaced in Defender for Cloud. Built-in recommendations cover App Service and Key Vault public access, HTTPS, and diagnostic logs; map custom P1 checks to the P1 security baseline initiative in azure-policy/.",
+    "Wiz": "Create cloud configuration rules or use the Wiz policy framework against Azure resource configuration properties listed above.",
+    "Prisma Cloud": "Create custom config policies (RQL) for the listed resource types and properties.",
+    "Orca Security": "Create custom alerts or use configuration checks mapped to the listed properties."
+  }
+}

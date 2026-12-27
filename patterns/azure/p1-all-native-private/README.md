@@ -5,11 +5,14 @@
   <img src="https://img.shields.io/badge/Live%20Lab-Verified%20Dec%2026%2C%202026-10B981?style=for-the-badge" alt="Live lab verified December 26, 2026">
   <img src="https://img.shields.io/badge/IaC-ARM%20%7C%20Bicep%20%7C%20Terraform-F59E0B?style=for-the-badge" alt="ARM, Bicep, Terraform">
   <img src="https://img.shields.io/badge/Governance-Azure%20Policy-DC2626?style=for-the-badge" alt="Azure Policy">
+  <a href="https://youtu.be/mKDSJpBrjU0"><img src="https://img.shields.io/badge/Watch-Episode%202-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Episode 2"></a>
 </p>
 
 # 🛡️ Pattern P1 — All-Native Azure, Private Origin
 
 **Series:** Web Applications Exposed to the Internet · **Episode 2**
+
+> ▶️ **Watch the episode:** [Azure Web App Private Pattern (P1): Front Door WAF, Private Link & Hub Firewall](https://youtu.be/mKDSJpBrjU0) on the BastionTrust YouTube channel.
 
 Internet traffic enters through **Azure Front Door Premium** with a **web application firewall (WAF)**, reaches the **App Service** origin only over **Private Link**, and the app's outbound traffic leaves through **regional VNet integration** and a spoke route table to a **hub Azure Firewall**. Backend services such as **Key Vault** are reachable only through private endpoints and private DNS. No third-party security products are required.
 
@@ -25,6 +28,7 @@ Internet traffic enters through **Azure Front Door Premium** with a **web applic
 | [`bicep/`](bicep/) | Bicep (`main.bicep`, `main.bicepparam`) that builds the full topology |
 | [`terraform/`](terraform/) | Terraform using the `azurerm` provider (`~> 4.0`) |
 | [`azure-policy/`](azure-policy/) | Five custom policy definitions and the P1 security baseline initiative |
+| [`cspm/`](cspm/) | CSPM Cloud Configuration Rules for continuous posture-drift detection |
 
 ---
 
@@ -211,11 +215,22 @@ See [`azure-policy/README.md`](azure-policy/README.md) to create the definitions
 | 17 | No deployment slots relied on for Front Door Private Link | App design | ☐ |
 | 18 | P1 policy initiative assigned (Audit, then Deny) | Policy assignments and compliance | ☐ |
 
+### CSPM and Cloud Configuration Rules
+
+Cloud Security Posture Management (CSPM) continuously detects drift after deployment and complements Azure Policy preventive guardrails. [`cspm/p1-cspm-cloud-config-rules.json`](cspm/p1-cspm-cloud-config-rules.json) lists 29 Cloud Configuration Rules (CCRs) for Pattern P1, with the resource type, property, expected value, and severity for each, plus mapping notes for Microsoft Defender for Cloud, Wiz, Prisma Cloud, and Orca Security. They cover:
+
+- **Edge:** Front Door Premium, WAF enabled and in Prevention mode with Default Rule Set 2.2 and Bot Manager 1.1 in Block, WAF attached to the endpoint, Private Link origin with an explicit origin host header, and the Front Door Private Link connection approved.
+- **Origin:** App Service `publicNetworkAccess: Disabled`, HTTPS only, TLS 1.2 or later, FTPS disabled, SCM/FTP basic authentication disabled, and a system-assigned managed identity.
+- **Outbound:** regional VNet integration on the delegated `snet-app-int` subnet with `vnetRouteAllEnabled: true`, the spoke route table sending `0.0.0.0/0` to the hub Azure Firewall, a private integration subnet, connected hub and spoke peerings, and an approved egress allowlist.
+- **Backend:** Key Vault `publicNetworkAccess: Disabled`, RBAC authorization, an approved private endpoint in `snet-pe`, and `privatelink.vaultcore.azure.net` linked to the spoke with a private DNS zone group.
+- **Detective:** diagnostic settings sending Front Door, App Service, Azure Firewall, and Key Vault logs to Log Analytics with Microsoft Sentinel, and Microsoft Defender for Cloud plans (Defender CSPM, App Service, and Key Vault).
+
 ---
 
 ## 🔎 Validation performed on this package
 
 - All JSON files parse with `python3 -m json.tool`.
+- `az deployment group validate` succeeds for `arm/p1-template.json`. The subnets are defined as separate `Microsoft.Network/virtualNetworks/subnets` resources, because inline subnet definitions are not registered as template resources and validation failed on references to `snet-pe`.
 - `bicep build` compiles `main.bicep` and `main.bicepparam` with no errors or warnings.
 - `terraform validate` passes with `azurerm` 4.x.
 - Subscription IDs, tenant IDs, resource GUIDs, the lab public IP, and lab-specific name suffixes were removed from the ARM export and replaced with parameters.

@@ -398,22 +398,24 @@
           ]
         },
         "enableDdosProtection": false,
-        "privateEndpointVNetPolicies": "Disabled",
-        "subnets": [
-          {
-            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('hubVnetName'), 'AzureFirewallSubnet')]",
-            "name": "AzureFirewallSubnet",
-            "properties": {
-              "addressPrefix": "10.0.1.0/26",
-              "defaultOutboundAccess": false,
-              "delegations": [],
-              "privateEndpointNetworkPolicies": "Disabled",
-              "privateLinkServiceNetworkPolicies": "Enabled"
-            }
-          }
-        ]
+        "privateEndpointVNetPolicies": "Disabled"
       },
       "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2026-03-01",
+      "name": "[concat(parameters('hubVnetName'), '/AzureFirewallSubnet')]",
+      "properties": {
+        "addressPrefix": "10.0.1.0/26",
+        "defaultOutboundAccess": false,
+        "delegations": [],
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('hubVnetName'))]"
+      ]
     },
     {
       "apiVersion": "2025-03-01",
@@ -607,45 +609,53 @@
           ]
         },
         "enableDdosProtection": false,
-        "privateEndpointVNetPolicies": "Disabled",
-        "subnets": [
-          {
-            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-pe')]",
-            "name": "snet-pe",
-            "properties": {
-              "addressPrefix": "10.1.2.0/24",
-              "defaultOutboundAccess": false,
-              "delegations": [],
-              "privateEndpointNetworkPolicies": "Disabled",
-              "privateLinkServiceNetworkPolicies": "Enabled"
-            }
-          },
-          {
-            "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]",
-            "name": "snet-app-int",
-            "properties": {
-              "addressPrefix": "10.1.1.0/24",
-              "defaultOutboundAccess": false,
-              "delegations": [
-                {
-                  "id": "[concat(resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int'), '/delegations/0')]",
-                  "name": "0",
-                  "properties": {
-                    "serviceName": "Microsoft.Web/serverFarms"
-                  },
-                  "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
-                }
-              ],
-              "privateEndpointNetworkPolicies": "Disabled",
-              "privateLinkServiceNetworkPolicies": "Enabled",
-              "routeTable": {
-                "id": "[resourceId('Microsoft.Network/routeTables', parameters('spokeRouteTableName'))]"
-              }
-            }
-          }
-        ]
+        "privateEndpointVNetPolicies": "Disabled"
       },
       "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2026-03-01",
+      "name": "[concat(parameters('spokeVnetName'), '/snet-pe')]",
+      "properties": {
+        "addressPrefix": "10.1.2.0/24",
+        "defaultOutboundAccess": false,
+        "delegations": [],
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2026-03-01",
+      "name": "[concat(parameters('spokeVnetName'), '/snet-app-int')]",
+      "properties": {
+        "addressPrefix": "10.1.1.0/24",
+        "defaultOutboundAccess": false,
+        "delegations": [
+          {
+            "id": "[concat(resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int'), '/delegations/0')]",
+            "name": "0",
+            "properties": {
+              "serviceName": "Microsoft.Web/serverFarms"
+            },
+            "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
+          }
+        ],
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "routeTable": {
+          "id": "[resourceId('Microsoft.Network/routeTables', parameters('spokeRouteTableName'))]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('spokeVnetName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-pe')]",
+        "[resourceId('Microsoft.Network/routeTables', parameters('spokeRouteTableName'))]"
+      ]
     },
     {
       "apiVersion": "2025-03-01",
