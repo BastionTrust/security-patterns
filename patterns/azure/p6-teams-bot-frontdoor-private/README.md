@@ -7,11 +7,11 @@
   <img src="https://img.shields.io/badge/IaC-ARM%20%7C%20Bicep%20%7C%20Terraform-F59E0B?style=for-the-badge" alt="ARM, Bicep, Terraform">
 </p>
 
-# 🛡️ Pattern P6 — Microsoft Teams & M365 Copilot Bot, All-Native Azure
+# Pattern P6: Microsoft Teams & M365 Copilot Bot, All-Native Azure
 
 **Series:** Web Applications Exposed to the Internet · **Pattern P6**
 
-A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** receives its messages from **Azure Bot Service**. In Pattern P6 the bot's messaging endpoint is **Azure Front Door Premium** with a **web application firewall (WAF)**. Front Door reaches the Web App only over **Private Link**, and the Web App has **public network access disabled**. The bot's outbound calls leave through **regional VNet integration** and a spoke route table to a **hub Azure Firewall** that allows only an explicit list of destinations. No third-party security products are required.
+A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** receives its messages from **Azure Bot Service**. In Pattern P6 the bot's messaging endpoint is **Azure Front Door Premium** with a **web application firewall (WAF)**. Front Door reaches the Web App only over **Private Link**, and the Web App has **public network access disabled**. The bot's outbound calls leave through **regional VNet integration** and a spoke route table to a **hub Azure Firewall** that allows only an explicit list of destinations.
 
 <p align="center">
   <img src="architecture-diagram-p6-live-lab.png" alt="Pattern P6 actual live-lab architecture: Microsoft Teams and M365 Copilot to Azure Bot Service, to Azure Front Door Premium with WAF, over Private Link to a 100% private App Service, with outbound traffic through VNet integration and the hub Azure Firewall" width="100%">
@@ -30,7 +30,7 @@ A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** r
 
 ---
 
-## 💼 Typical enterprise use cases
+## Typical enterprise use cases
 
 Pattern P6 is for a bot that employees talk to inside **Microsoft Teams** or **Microsoft 365 Copilot**, while the bot's own code has to reach private company systems. The user side is public by nature: Teams and Copilot are Microsoft cloud services, and they reach your bot through Azure Bot Service. The backend side is private: ticketing systems, HR and finance data, internal APIs, and secrets. Pattern P6 keeps that split clean. The public user plane ends at Azure Bot Service and the Front Door Premium WAF, and the bot code on App Service stays 100% private behind Private Link, with its outbound calls filtered by the hub firewall.
 
@@ -47,17 +47,17 @@ All four use cases share the same infrastructure. Only the bot logic and the bac
 
 ---
 
-## 🛠️ Step-by-step app-team configuration walkthrough
+## Step-by-step app-team configuration walkthrough
 
 This is the order an application team sets Pattern P6 up from scratch, as it was done in the live lab. Deploy the infrastructure first with the ARM, Bicep, or Terraform in this repository (hub and spoke virtual networks, peering, route table, firewall, Front Door Premium, and the App Service plan), then follow these steps for the bot itself.
 
-### Step 1 — Create the User-Assigned Managed Identity
+### Step 1: Create the User-Assigned Managed Identity
 
 1. Create a user-assigned managed identity, `id-bt-p6-bot`.
 2. Record its **Client ID**. This becomes the bot's Microsoft App ID. There is **no client secret** and no app password to store or rotate.
 3. Later, assign this same identity to the Web App (Web App → **Identity** → **User assigned** → **Add**).
 
-### Step 2 — Deploy the Bot Framework SDK app
+### Step 2: Deploy the Bot Framework SDK app
 
 1. Use the sample in [`it-helpdesk-bot/`](it-helpdesk-bot/): `CloudAdapter` with `ConfigurationBotFrameworkAuthentication`, which reads the identity settings from environment variables and validates the Bot Framework bearer token on every `POST /api/messages`.
 2. Host it on a **Linux App Service** running **Node 22 LTS** (`NODE|22-lts`). Node 20 LTS was no longer offered in the Linux runtime list on December 27, 2026. The live redeploy used a P0v3 plan.
@@ -76,28 +76,28 @@ This is the order an application team sets Pattern P6 up from scratch, as it was
 5. Turn on **HTTPS Only**, and disable **basic authentication** for both the SCM/Kudu and FTP publishing endpoints, and set FTP state to Disabled.
 6. Deploy the zip (`az webapp deploy --type zip`) **while public network access is still enabled**, or from a runner inside the virtual network. Lock the app down in Step 5.
 
-### Step 3 — Create Azure Bot Service and connect the channels
+### Step 3: Create Azure Bot Service and connect the channels
 
 1. Create an **Azure Bot** on the **F0** tier with app type **User-Assigned Managed Identity**, and select `id-bt-p6-bot`.
 2. Set **Configuration** → **Messaging endpoint** to `https://<frontdoor-endpoint>/api/messages`. The bot service calls Front Door, never the Web App's own host name.
 3. On **Channels**, enable **Microsoft Teams** and **Web Chat**. The lab also had Direct Line connected. All three showed **Healthy**.
 4. Leave public network access on the Azure Bot **Enabled**. Teams requires it (see below).
 
-### Step 4 — Configure Azure Front Door Premium
+### Step 4: Configure Azure Front Door Premium
 
 1. **Origin group** `og-bot-app`, origin `orig-bot-app`: target the Web App, turn on **Private Link**, sub-resource `sites`, region West US 2.
 2. On the Web App, open **Networking** → **Private endpoints** and **Approve** the pending Front Door private endpoint connection.
 3. **Route** `route-bot`: `/*`, HTTPS only with HTTPS redirect, **caching disabled**, linked to the default domain. Do not strip or block the `Authorization` header, because it carries the Bot Framework bearer token.
 4. **WAF policy** `wafpbtp6`: **Prevention** mode, Microsoft Default Rule Set 2.1 (Block) and Bot Manager 1.1, plus the custom rule `BlockNonBotPaths`, which blocks any path other than `/` and `/api/messages`. Attach it to the endpoint with a security policy. For production, choose the latest Default Rule Set (2.2).
 
-### Step 5 — Lock down the App Service and route outbound traffic
+### Step 5: Lock down the App Service and route outbound traffic
 
 1. Set the Web App **Public network access** to **Disabled**. This closes both the main site and the Kudu/SCM site to the public internet; direct requests get `403 Ip Forbidden`.
 2. Enable **regional VNet integration** into `snet-app-int` (`10.1.1.0/24`) in the spoke.
 3. Turn on **Route All** (`vnetRouteAllEnabled=true`) so outbound internet traffic enters the virtual network.
 4. Confirm the route table `rt-bt-p6-egress` on `snet-app-int` sends `0.0.0.0/0` to the hub firewall private IP `10.0.1.4`.
 
-### Step 6 — Configure the hub Azure Firewall outbound allowlist
+### Step 6: Configure the hub Azure Firewall outbound allowlist
 
 1. In firewall policy `afwp-bt-p6`, rule collection group `rcg-bot-egress` (priority 200), application rule `allow-bot-entra-https` allows **HTTPS 443** from `10.1.1.0/24` to these FQDNs, as read from the live lab on December 27, 2026:
    - `login.microsoftonline.com`
@@ -117,7 +117,7 @@ This is the order an application team sets Pattern P6 up from scratch, as it was
 
 ---
 
-## 🗺️ Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -180,36 +180,36 @@ flowchart LR
 
 ---
 
-## ✅ Live lab verification results
+## Live lab verification results
 
-### December 27, 2026 — real IT Helpdesk Bot redeploy
+### December 27, 2026: real IT Helpdesk Bot redeploy
 
 The lab was redeployed in **BastionTrust-Lab**, resource group `rg-bt-p6-lab`, West US 2, with the real Bot Framework SDK IT Helpdesk Bot (Node 22 LTS, user-assigned managed identity, JWT validation on). Host names below use the generic lab pattern.
 
 | # | Check | Request | Observed | Result |
 |---|---|---|---|---|
-| 1 | Direct origin blocked | `GET https://app-bt-p6-<suffix>.azurewebsites.net/api/messages` | `403` | ✅ PASS |
-| 2 | Kudu/SCM blocked | `GET https://app-bt-p6-<suffix>.scm.azurewebsites.net` | `403` | ✅ PASS |
-| 3 | Custom rule `BlockNonBotPaths` | Request to a path other than `/api/messages` through Front Door | `403` | ✅ PASS |
-| 4 | WAF Prevention mode, SQL injection / XSS attack | Attack query through `https://ep-bt-p6-<suffix>.azurefd.net/` | `403`, blocked by the WAF | ✅ PASS |
-| 5 | Forged, unauthenticated bot request | `POST https://ep-bt-p6-<suffix>.azurefd.net/api/messages` with no valid Bot Framework bearer token | `401` from the Bot Framework SDK token validation | ✅ PASS |
-| 6 | Live bot conversation | **Test in Web Chat**: `Check status of ticket 4821` | Bot replied `Ticket #4821: VPN certificate renewal for Finance team`, status `In Progress (Tier-2 Network Ops)`, through Front Door Premium, Private Link, and the hub firewall path | ✅ PASS |
+| 1 | Direct origin blocked | `GET https://app-bt-p6-<suffix>.azurewebsites.net/api/messages` | `403` | PASS |
+| 2 | Kudu/SCM blocked | `GET https://app-bt-p6-<suffix>.scm.azurewebsites.net` | `403` | PASS |
+| 3 | Custom rule `BlockNonBotPaths` | Request to a path other than `/api/messages` through Front Door | `403` | PASS |
+| 4 | WAF Prevention mode, SQL injection / XSS attack | Attack query through `https://ep-bt-p6-<suffix>.azurefd.net/` | `403`, blocked by the WAF | PASS |
+| 5 | Forged, unauthenticated bot request | `POST https://ep-bt-p6-<suffix>.azurefd.net/api/messages` with no valid Bot Framework bearer token | `401` from the Bot Framework SDK token validation | PASS |
+| 6 | Live bot conversation | **Test in Web Chat**: `Check status of ticket 4821` | Bot replied `Ticket #4821: VPN certificate renewal for Finance team`, status `In Progress (Tier-2 Network Ops)`, through Front Door Premium, Private Link, and the hub firewall path | PASS |
 
 A Direct Line message also returned the same ticket `#4821` reply through Front Door Premium and Private Link.
 
-### December 26, 2026 — network path verification (earlier stub app)
+### December 26, 2026: network path verification (earlier stub app)
 
 The first deployment used a minimal stub that returned `200` without validating the token. It verified the network path.
 
 | # | Check | Request | Observed | Result |
 |---|---|---|---|---|
-| 1 | Direct origin blocked | `GET https://app-bt-p6-<suffix>.azurewebsites.net/api/messages` | `HTTP/1.1 403 Ip Forbidden` | ✅ PASS |
-| 2 | Kudu/SCM blocked | `GET https://app-bt-p6-<suffix>.scm.azurewebsites.net` | `HTTP/1.1 403 Ip Forbidden` | ✅ PASS |
-| 3a | Through Front Door + Private Link | `GET https://ep-bt-p6-<suffix>.azurefd.net/` | `HTTP/2 200` from the Web App | ✅ PASS |
-| 3b | Bot callback path with an `Authorization` header | `POST https://ep-bt-p6-<suffix>.azurefd.net/api/messages` | `HTTP/2 200` from the Web App | ✅ PASS |
-| 4a | WAF Prevention mode, SQL injection probe | `GET https://ep-bt-p6-<suffix>.azurefd.net/?test=' OR 1=1--` | `HTTP/2 403`, "The request is blocked." | ✅ PASS |
-| 4b | Custom rule `BlockNonBotPaths` | `GET https://ep-bt-p6-<suffix>.azurefd.net/not-a-bot-path` | `HTTP/2 403`, "The request is blocked." | ✅ PASS |
-| 5 | Control plane | Portal / CLI configuration checks | All settings in the resource table above confirmed | ✅ PASS |
+| 1 | Direct origin blocked | `GET https://app-bt-p6-<suffix>.azurewebsites.net/api/messages` | `HTTP/1.1 403 Ip Forbidden` | PASS |
+| 2 | Kudu/SCM blocked | `GET https://app-bt-p6-<suffix>.scm.azurewebsites.net` | `HTTP/1.1 403 Ip Forbidden` | PASS |
+| 3a | Through Front Door + Private Link | `GET https://ep-bt-p6-<suffix>.azurefd.net/` | `HTTP/2 200` from the Web App | PASS |
+| 3b | Bot callback path with an `Authorization` header | `POST https://ep-bt-p6-<suffix>.azurefd.net/api/messages` | `HTTP/2 200` from the Web App | PASS |
+| 4a | WAF Prevention mode, SQL injection probe | `GET https://ep-bt-p6-<suffix>.azurefd.net/?test=' OR 1=1--` | `HTTP/2 403`, "The request is blocked." | PASS |
+| 4b | Custom rule `BlockNonBotPaths` | `GET https://ep-bt-p6-<suffix>.azurefd.net/not-a-bot-path` | `HTTP/2 403`, "The request is blocked." | PASS |
+| 5 | Control plane | Portal / CLI configuration checks | All settings in the resource table above confirmed | PASS |
 
 The `ARRAffinity` cookie returned through Front Door carried the domain of the Web App, confirming the response came from the private Web App over Private Link while public network access was disabled.
 
@@ -225,7 +225,7 @@ The `ARRAffinity` cookie returned through Front Door carried the domain of the W
 
 ---
 
-## ⚖️ Why "no WAF" falls short in an Architecture Review Board review
+## Why "no WAF" falls short in an Architecture Review Board review
 
 A bot can work without a WAF: lock the Web App to the `AzureBotService` service tag and rely on Bot Framework token validation. An Architecture Review Board will still flag two gaps:
 
@@ -234,26 +234,13 @@ A bot can work without a WAF: lock the Web App to the `AzureBotService` service 
 
 Pattern P6 closes both gaps: the WAF inspects every request at the Front Door edge, and the Web App has public network access disabled.
 
-## 🔒 Why Azure Bot Service stays public for Teams
+## Why Azure Bot Service stays public for Teams
 
 Azure Bot Service itself keeps **public network access enabled** in this pattern. Microsoft Learn documents that disabling public network access on Azure AI Bot Service "will unconfigure the Teams channels", and that no other channels except Direct Line can then be configured. Private endpoint network isolation for the Bot Service is built around the Direct Line App Service extension. See [Configure network isolation - Bot Service](https://learn.microsoft.com/en-us/azure/bot-service/dl-network-isolation-how-to?view=azure-bot-service-4.0) and [Network isolation in Azure AI Bot Service](https://learn.microsoft.com/en-us/azure/bot-service/dl-network-isolation-concept?view=azure-bot-service-4.0).
 
 So the public component is the Bot Service, which is operated by Microsoft, while the customer's bot code on App Service stays private behind Front Door.
 
-## 🏢 When your organization mandates a third-party Cloud WAF (for example, Imperva)
-
-Some organizations standardize on a third-party cloud WAF. A third-party cloud WAF runs outside Azure and cannot connect natively to an Azure Private Endpoint. Two designs keep the bot protected:
-
-| Design | Path | Trade-off |
-|---|---|---|
-| Third-party WAF with a restricted public origin | Teams → Azure Bot Service → third-party cloud WAF → App Service with access restricted to the WAF's egress IP addresses, separated Kudu rules, optional hybrid private endpoint | Simplest and cheapest when the WAF is mandated, but the origin keeps a restricted public endpoint and the WAF IP list must be maintained |
-| Third-party WAF with a fully private origin | Teams → Azure Bot Service → third-party cloud WAF → Application Gateway (network rules limited to the WAF IPs) → private endpoint → private App Service | Origin fully private, at the cost of an extra Application Gateway tier in the VNet |
-
-The third-party WAF variant is planned as **Pattern P7**. Pattern P6 is the all-native design that was deployed and verified live.
-
----
-
-## 🏭 Production Readiness
+## Production Readiness
 
 ### Cost drivers (list prices checked December 26, 2026)
 
@@ -299,7 +286,7 @@ The lab used Azure Firewall **Standard**, which does not inspect TLS. If the hub
 
 ---
 
-## 🚀 Quickstart
+## Quickstart
 
 Pick globally unique names for the Web App, Front Door endpoint, and bot. Azure Firewall and Front Door Premium are billed while deployed, so delete the resource group when you are done testing.
 
@@ -345,32 +332,32 @@ terraform apply
 
 ---
 
-## 📋 Pattern P6 ARB sign-off checklist
+## Pattern P6 ARB sign-off checklist
 
 | # | Control | Evidence to attach | Done |
 |---|---|---|---|
-| 1 | Azure Bot messaging endpoint is the Front Door endpoint `/api/messages` | Bot configuration | ☐ |
-| 2 | Bot uses a user-assigned managed identity (no client secret) | Bot configuration | ☐ |
-| 3 | Teams channel enabled; Bot Service public access left enabled for Teams | Channels blade | ☐ |
-| 4 | Front Door profile SKU is **Premium** | Profile overview | ☐ |
-| 5 | WAF policy **Prevention**, Default Rule Set and Bot Manager enabled, `BlockNonBotPaths` enabled | WAF policy settings | ☐ |
-| 6 | WAF bound to the endpoint through a security policy | Security policies | ☐ |
-| 7 | Origin uses **Private Link**, connection **Approved** | Origin settings and private endpoint connections | ☐ |
-| 8 | Route caching off, HTTPS only | Route settings | ☐ |
-| 9 | Web App **Public network access: Disabled** | Networking page | ☐ |
-| 10 | Direct app and Kudu/SCM host names return `403` | Test output | ☐ |
-| 11 | HTTPS only, TLS 1.2, FTPS disabled, SCM/FTP basic auth disabled | Configuration | ☐ |
-| 12 | Bot code validates the Bot Framework bearer token | Code review | ☐ |
-| 13 | VNet integration on a dedicated delegated subnet, Route All enabled | VNet integration page | ☐ |
-| 14 | Route table `0.0.0.0/0` → hub firewall private IP on `snet-app-int` | Route table | ☐ |
-| 15 | Firewall allowlist limited to required FQDNs on TCP 443 | Firewall policy | ☐ |
-| 16 | TLS inspection bypass for Entra ID and Bot Framework endpoints if Premium TLS inspection is used | Firewall policy | ☐ |
-| 17 | Diagnostic settings to Log Analytics for Front Door, WAF, Web App, and firewall | Diagnostic settings | ☐ |
-| 18 | P6 policy initiative assigned and CSPM rules enabled | Policy compliance and CSPM | ☐ |
+| 1 | Azure Bot messaging endpoint is the Front Door endpoint `/api/messages` | Bot configuration | [ ] |
+| 2 | Bot uses a user-assigned managed identity (no client secret) | Bot configuration | [ ] |
+| 3 | Teams channel enabled; Bot Service public access left enabled for Teams | Channels blade | [ ] |
+| 4 | Front Door profile SKU is **Premium** | Profile overview | [ ] |
+| 5 | WAF policy **Prevention**, Default Rule Set and Bot Manager enabled, `BlockNonBotPaths` enabled | WAF policy settings | [ ] |
+| 6 | WAF bound to the endpoint through a security policy | Security policies | [ ] |
+| 7 | Origin uses **Private Link**, connection **Approved** | Origin settings and private endpoint connections | [ ] |
+| 8 | Route caching off, HTTPS only | Route settings | [ ] |
+| 9 | Web App **Public network access: Disabled** | Networking page | [ ] |
+| 10 | Direct app and Kudu/SCM host names return `403` | Test output | [ ] |
+| 11 | HTTPS only, TLS 1.2, FTPS disabled, SCM/FTP basic auth disabled | Configuration | [ ] |
+| 12 | Bot code validates the Bot Framework bearer token | Code review | [ ] |
+| 13 | VNet integration on a dedicated delegated subnet, Route All enabled | VNet integration page | [ ] |
+| 14 | Route table `0.0.0.0/0` → hub firewall private IP on `snet-app-int` | Route table | [ ] |
+| 15 | Firewall allowlist limited to required FQDNs on TCP 443 | Firewall policy | [ ] |
+| 16 | TLS inspection bypass for Entra ID and Bot Framework endpoints if Premium TLS inspection is used | Firewall policy | [ ] |
+| 17 | Diagnostic settings to Log Analytics for Front Door, WAF, Web App, and firewall | Diagnostic settings | [ ] |
+| 18 | P6 policy initiative assigned and CSPM rules enabled | Policy compliance and CSPM | [ ] |
 
 ---
 
-## 🔎 Validation performed on this package
+## Validation performed on this package
 
 - All JSON files parse with `python3 -m json.tool`.
 - The ARM template passed `az deployment group validate`.
