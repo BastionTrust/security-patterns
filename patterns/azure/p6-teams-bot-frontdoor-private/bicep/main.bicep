@@ -54,17 +54,24 @@ param botIdentityName string = 'id-bt-p6-bot'
 @allowed(['F0', 'S1'])
 param botSku string = 'F0'
 
-@description('Linux runtime stack.')
-param linuxFxVersion string = 'PYTHON|3.11'
+@description('App Service plan SKU. The December 27, 2026 IT Helpdesk Bot redeploy used P0v3 Linux.')
+param appServicePlanSku string = 'P0v3'
+
+@description('Linux runtime stack. The December 27, 2026 IT Helpdesk Bot redeploy used NODE|22-lts.')
+param linuxFxVersion string = 'NODE|22-lts'
 
 @description('TCP 443 FQDNs the bot integration subnet may reach through Azure Firewall. Add the bot dependencies explicitly.')
 param egressAllowedFqdns array = [
-  // Commercial cloud endpoints verified in the live lab; adjust for sovereign clouds.
+  // Commercial cloud endpoints verified in the December 27, 2026 live lab; adjust for sovereign clouds.
   #disable-next-line no-hardcoded-env-urls
   'login.microsoftonline.com'
-  'sts.windows.net'
+  'login.botframework.com'
   '*.botframework.com'
-  'smba.trafficmanager.net'
+  '*.trafficmanager.net'
+  '*.microsoftonline.com'
+  'sts.windows.net'
+  'login.live.com'
+  '*.azurewebsites.net'
 ]
 
 // Address plan used in the live lab
@@ -112,6 +119,9 @@ resource firewallPolicy 'Microsoft.Network/firewallPolicies@2024-05-01' = {
   properties: {
     sku: { tier: 'Standard' }
     threatIntelMode: 'Alert'
+    dnsSettings: {
+      enableProxy: true
+    }
   }
 }
 
@@ -243,13 +253,13 @@ resource spokeToHub 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@20
 }
 
 // ---------------------------------------------------------------------------
-// App Service: B1 Linux plan, Web App with system-assigned managed identity
+// App Service: P0v3 Linux plan, Web App with system-assigned and user-assigned managed identity
 // ---------------------------------------------------------------------------
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: 'asp-bt-p6'
   location: location
   kind: 'linux'
-  sku: { name: 'B1', tier: 'Basic', capacity: 1 }
+  sku: { name: appServicePlanSku, tier: 'PremiumV3', capacity: 1 }
   properties: { reserved: true }
 }
 
@@ -257,7 +267,12 @@ resource webApp 'Microsoft.Web/sites@2025-03-01' = {
   name: webAppName
   location: location
   kind: 'app,linux'
-  identity: { type: 'SystemAssigned' }
+  identity: {
+    type: 'SystemAssigned, UserAssigned'
+    userAssignedIdentities: {
+      '${botIdentity.id}': {}
+    }
+  }
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
@@ -289,6 +304,19 @@ resource ftpBasicAuth 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@20
   parent: webApp
   name: 'ftp'
   properties: { allow: false }
+}
+
+resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
+  parent: webApp
+  name: 'appsettings'
+  properties: {
+    MicrosoftAppType: 'UserAssignedMSI'
+    MicrosoftAppId: botIdentity.properties.clientId
+    MicrosoftAppTenantId: subscription().tenantId
+    WEBSITES_PORT: '3978'
+    PORT: '3978'
+    SCM_DO_BUILD_DURING_DEPLOYMENT: 'true'
+  }
 }
 
 // ---------------------------------------------------------------------------

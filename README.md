@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/bastiontrust_github_banner.png" alt="BastionTrust — Open-Source Enterprise Security Architecture Patterns" width="100%">
+  <img src="assets/bastiontrust_github_banner.png" alt="BastionTrust: Open-Source Enterprise Security Architecture Patterns" width="100%">
 </p>
 
 <p align="center">
@@ -42,11 +42,11 @@ Series: **Web Applications Exposed to the Internet**
 | Episode | Pattern | Cloud | Status | Watch | Guide |
 |---|---|---|---|---|---|
 | 1 | Azure Web Apps & Function Apps security basics: every networking setting explained | Azure App Service | ![Live](https://img.shields.io/badge/Status-Live-10B981?style=flat-square) | [Episode 1](https://youtu.be/e_XXlaKNeoA) | [Reference guide & ARB checklist](patterns/azure/app-service-networking-basics/README.md) |
-| 2 (`P1`) | **Pattern P1:** All-native Azure — Private Origin (Front Door Premium WAF, Private Link, Hub Azure Firewall) | Azure | ![IaC live](https://img.shields.io/badge/IaC-Live-10B981?style=flat-square) ![Episode live](https://img.shields.io/badge/Episode-Live-10B981?style=flat-square) | [Episode 2](https://youtu.be/mKDSJpBrjU0) | [Pattern P1 reference package](patterns/azure/p1-all-native-private/): live-lab diagram, ARM JSON, Bicep, Terraform, Azure Policy, and CSPM rules (live lab verified) |
-| 3 (`P2`) | **Pattern P2:** All-native Azure — Locked Public Origin (Front Door Standard WAF, `X-Azure-FDID`, Hub Firewall) | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
-| 4 (`P3`) | **Pattern P3:** Third-party WAF & NGFW — Private Origin (Imperva + Palo Alto NGFW → Private Endpoint) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
-| 5 (`P4`) | **Pattern P4:** Third-party WAF & NGFW — Locked Public Origin (Imperva IP allowlist + custom header) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | — | — |
-| — (`P6`) | **Pattern P6:** Microsoft Teams & M365 Copilot Bot — All-native Azure (Azure Bot Service, Front Door Premium WAF, Private Link, 100% private App Service, Hub Firewall) | Azure | ![IaC live](https://img.shields.io/badge/IaC-Live-10B981?style=flat-square) ![Episode upcoming](https://img.shields.io/badge/Episode-Upcoming-64748B?style=flat-square) | — | [Pattern P6 reference package](patterns/azure/p6-teams-bot-frontdoor-private/): live-lab diagram, ARM JSON, Bicep, Terraform, Azure Policy, and CSPM rules (live lab verified) |
+| 2 (`P1`) | **Pattern P1:** All-native Azure, Private Origin (Front Door Premium WAF, Private Link, Hub Azure Firewall) | Azure | ![IaC live](https://img.shields.io/badge/IaC-Live-10B981?style=flat-square) ![Episode live](https://img.shields.io/badge/Episode-Live-10B981?style=flat-square) | [Episode 2](https://youtu.be/mKDSJpBrjU0) | [Pattern P1 reference package](patterns/azure/p1-all-native-private/): live-lab diagram, ARM JSON, Bicep, Terraform, Azure Policy, and CSPM rules (live lab verified) |
+| 3 (`P2`) | **Pattern P2:** All-native Azure, Locked Public Origin (Front Door Standard WAF, `X-Azure-FDID`, Hub Firewall) | Azure | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | Not published | Not published |
+| 4 (`P3`) | **Pattern P3:** Third-party WAF and NGFW, Private Origin (Imperva + Palo Alto NGFW → Private Endpoint) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | Not published | Not published |
+| 5 (`P4`) | **Pattern P4:** Third-party WAF and NGFW, Locked Public Origin (Imperva IP allowlist + custom header) | Azure + 3rd Party | ![Upcoming](https://img.shields.io/badge/Status-Upcoming-64748B?style=flat-square) | Not published | Not published |
+| P6 | **Pattern P6:** Microsoft Teams and M365 Copilot Bot, All-native Azure (Azure Bot Service, Front Door Premium WAF, Private Link, 100% private App Service, Hub Firewall) | Azure | ![IaC live](https://img.shields.io/badge/IaC-Live-10B981?style=flat-square) | AI and Bot Security Patterns | [Pattern P6 reference package](patterns/azure/p6-teams-bot-frontdoor-private/): live-lab diagram, ARM JSON, Bicep, Terraform, Azure Policy, CSPM rules, and IT Helpdesk Bot (live lab verified) |
 
 Want a different pattern next? [Request an episode](https://github.com/BastionTrust/security-patterns/issues/new?template=request-episode.yml).
 

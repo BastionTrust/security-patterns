@@ -3,7 +3,7 @@
   <img src="https://img.shields.io/badge/Azure-All--Native-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Azure all-native">
   <img src="https://img.shields.io/badge/Workload-Teams%20%26%20M365%20Copilot%20Bot-0D9488?style=for-the-badge" alt="Teams and M365 Copilot bot">
   <img src="https://img.shields.io/badge/Origin-Private%20Link-0D9488?style=for-the-badge" alt="Private Link origin">
-  <img src="https://img.shields.io/badge/Live%20Lab-Verified%20Dec%2026%2C%202026-10B981?style=for-the-badge" alt="Live lab verified December 26, 2026">
+  <img src="https://img.shields.io/badge/Live%20Lab-Verified%20Dec%2027%2C%202026-10B981?style=for-the-badge" alt="Live lab verified December 27, 2026">
   <img src="https://img.shields.io/badge/IaC-ARM%20%7C%20Bicep%20%7C%20Terraform-F59E0B?style=for-the-badge" alt="ARM, Bicep, Terraform">
 </p>
 
@@ -11,13 +11,15 @@
 
 **Series:** Web Applications Exposed to the Internet · **Pattern P6**
 
-A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** receives its messages from **Azure Bot Service**. In Pattern P6 the bot's messaging endpoint is **Azure Front Door Premium** with a **web application firewall (WAF)**. Front Door reaches the Web App only over **Private Link**, and the Web App has **public network access disabled**. The bot's outbound calls leave through **regional VNet integration** and a spoke route table to a **hub Azure Firewall** that allows only an explicit list of destinations.
+A Microsoft Teams, Microsoft 365 Copilot, or Web Chat bot uses two different Azure services. **Azure Bot Service** is Microsoft's managed channel switchboard. It has no custom code. You register the bot there, connect channels such as Microsoft Teams, Microsoft 365 Copilot, and Web Chat, and give it one HTTPS address for the bot, called the messaging endpoint. **Azure App Service** is the web server that runs your bot code. In the live lab, that code is the IT Helpdesk Bot.
+
+In Pattern P6 the messaging endpoint is **Azure Front Door Premium** with a **web application firewall (WAF)**. Front Door reaches the Web App only over **Private Link**, and the Web App has **public network access disabled**. The bot's outbound calls leave through **regional VNet integration** and a spoke route table to a **hub Azure Firewall** that allows only an explicit list of destinations. Those outbound calls include Microsoft signing keys, a Managed Identity reply token from **Microsoft Entra ID**, the Bot Framework reply endpoint, and, in production, the Ticketing / ITSM API.
 
 <p align="center">
-  <img src="architecture-diagram-p6-live-lab.png" alt="Pattern P6 actual live-lab architecture: Microsoft Teams and M365 Copilot to Azure Bot Service, to Azure Front Door Premium with WAF, over Private Link to a 100% private App Service, with outbound traffic through VNet integration and the hub Azure Firewall" width="100%">
+  <img src="architecture-diagram-p6-live-lab.png" alt="Pattern P6 actual live-lab architecture: Teams, Microsoft 365 Copilot, and Web Chat to Azure Bot Service channel switchboard, to Azure Front Door Premium WAF, over Private Link to the 100 percent private App Service that runs the bot code, then VNet integration and the hub Azure Firewall to Microsoft Entra ID, the Ticketing / ITSM API, and the Bot Framework reply endpoint" width="100%">
 </p>
 
-<p align="center"><em>Actual architecture of the P6 live lab deployed in BastionTrust-Lab (West US 2, December 26, 2026). Lab name suffixes are omitted.</em></p>
+<p align="center"><em>Actual architecture of the P6 live lab deployed in BastionTrust-Lab (West US 2). The December 27, 2026 redeploy ran the Node 22 LTS IT Helpdesk Bot. Lab name suffixes are omitted. The Ticketing / ITSM API is shown because production bots call it through the hub firewall. The live lab simulates Ticket 4821 locally inside the bot.</em></p>
 
 | Folder | What it contains |
 |---|---|
@@ -29,6 +31,39 @@ A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** r
 | `it-helpdesk-bot/` | Real Bot Framework SDK IT Helpdesk Bot (Node 22 LTS, user-assigned managed identity) deployed in the December 27, 2026 live lab |
 
 ---
+
+
+## Azure Bot Service and Azure App Service
+
+These two services are easy to mix up because both have "bot" or "app" in the surrounding design.
+
+**Azure Bot Service** is the channel switchboard. It is operated by Microsoft and contains no custom bot code. A user message from Microsoft Teams, Microsoft 365 Copilot, or Web Chat arrives at Azure Bot Service first. Azure Bot Service then sends an HTTPS `POST` to the messaging endpoint, `/api/messages`, with the message as JSON.
+
+**Azure App Service** is where your bot code runs. The code reads the message, does the business work, and builds the reply. Pattern P6 keeps this App Service 100% private. Azure Bot Service does not call the App Service host name directly. It calls Front Door, and Front Door reaches the App Service over Private Link.
+
+Think of a front desk. Azure Bot Service is the receptionist who takes the message and passes it through. Azure App Service is where the engineer looks up ticket 4821.
+
+## JSON Web Token and Microsoft Entra ID
+
+A **JSON Web Token (JWT)** is a digitally signed ID badge. Azure Bot Service attaches one to every request to the bot, in the `Authorization` header. The badge proves who issued it, which bot it is meant for, and that it has not expired or been changed on the way.
+
+The Bot Framework token service, part of Microsoft's identity platform, issues and signs that inbound badge. On the architecture diagram, Microsoft identity is shown in the **Microsoft Entra ID** box. The bot, usually through the Bot Framework SDK, checks the issuer, the audience (the bot's app ID), the signature, the expiry, and that the service URL in the token matches the message. To check the signature, the bot downloads Microsoft's public signing keys. That download is an outbound call, so it leaves through VNet integration and the hub firewall.
+
+The reply uses a second token. The bot has its own Azure identity, a user-assigned managed identity, and no stored password. It asks Microsoft Entra ID for a short-lived access token, then posts the reply with that token to the Bot Framework reply endpoint. For Teams, that endpoint is usually `smba.trafficmanager.net`. Azure Bot Service then delivers the reply back to the user's channel.
+
+## Ticket 4821 request and reply
+
+The live lab conversation is: the employee asks for the status of ticket 4821.
+
+1. The employee sends the message from Microsoft Teams, Microsoft 365 Copilot, or Web Chat. The channel delivers it to Azure Bot Service.
+2. Azure Bot Service wraps the message as JSON, attaches the signed JWT, and sends `POST /api/messages` to the Front Door endpoint.
+3. The Front Door Premium WAF inspects the request. Allowed requests continue over Private Link to the private App Service.
+4. The bot code checks the JWT. It downloads Microsoft's signing keys through VNet integration and the hub firewall.
+5. The bot looks up ticket 4821. In production, that lookup goes to the Ticketing / ITSM API through the hub firewall, which allows only the ticketing system's approved domain name.
+6. To reply, the bot gets a short-lived Managed Identity access token from Microsoft Entra ID, again through the firewall.
+7. The bot posts the reply through the firewall to the Bot Framework reply endpoint (`smba.trafficmanager.net`). Azure Bot Service delivers the reply back to the employee.
+
+**Live lab note.** The sample bot simulates the ticket lookup in its own code, so the architecture can be deployed and tested without a live ticketing system. The in-memory catalog contains tickets 4821, 3107, and 5590. In **Test in Web Chat**, `Check status of ticket 4821` returned `Ticket #4821: VPN certificate renewal for Finance team`, status `In Progress (Tier-2 Network Ops)`. In production, the bot calls the real Ticketing / ITSM API, and that domain name is added to the firewall allowlist.
 
 ## Typical enterprise use cases
 
@@ -113,7 +148,7 @@ This is the order an application team sets Pattern P6 up from scratch, as it was
 4. Watch the firewall application rule logs during testing and add any destination your bot actually needs.
 
 > [!NOTE]
-> The ARM, Bicep, and Terraform defaults in this repository still describe the December 26 deployment: a Python 3.11 runtime on a B1 plan, and the shorter egress list `login.microsoftonline.com`, `sts.windows.net`, `*.botframework.com`, `smba.trafficmanager.net`. For the IT Helpdesk Bot, set the runtime to `NODE|22-lts` and use the December 27 allowlist above.
+> The ARM, Bicep, and Terraform defaults now match the December 27, 2026 IT Helpdesk Bot redeploy: `NODE|22-lts` on a P0v3 Linux plan, the user-assigned managed identity assigned to the Web App, DNS proxy enabled on the firewall policy, and the December 27 egress allowlist above. The December 26 network stub used Python 3.11 on a B1 plan and a shorter egress list.
 
 ---
 
@@ -121,26 +156,35 @@ This is the order an application team sets Pattern P6 up from scratch, as it was
 
 ```mermaid
 flowchart LR
-    U["Microsoft Teams /<br/>M365 Copilot users"]:::edge
-    BOT["Azure Bot Service<br/>bot-bt-p6 · F0<br/>User-assigned managed identity<br/>Teams channel enabled<br/>Public access enabled (required for Teams)"]:::bot
-    subgraph AFD["Azure Front Door Premium (global)"]
-        W["WAF policy wafpbtp6<br/>Prevention mode<br/>Default Rule Set 2.1 (Block)<br/>Bot Manager 1.1<br/>Custom rule BlockNonBotPaths"]:::waf
+    U["Teams / M365 Copilot / Web Chat"]:::edge
+    BOT["Azure Bot Service<br/>Channel Switchboard<br/>No custom code<br/>bot-bt-p6 · F0"]:::bot
+    ENTRA["Microsoft Entra ID<br/>Signs inbound JWT<br/>Issues Managed Identity reply token"]:::id
+    subgraph AFD["Azure Front Door Premium"]
+        W["WAF Prevention<br/>Default Rule Set 2.1 Block<br/>Bot Manager 1.1<br/>BlockNonBotPaths"]:::waf
     end
+    PL["Private Link<br/>Approved"]:::priv
     subgraph SPOKE["Spoke VNet vnet-bt-p6-spoke 10.1.0.0/16"]
-        APP["App Service app-bt-p6 (B1 Linux)<br/>publicNetworkAccess: Disabled<br/>HTTPS only · FTPS disabled<br/>SCM/FTP basic auth disabled"]:::app
-        INT["snet-app-int 10.1.1.0/24<br/>VNet integration + Route All<br/>route table rt-bt-p6-egress"]:::net
+        APP["100% Private App Service<br/>Your Bot Code<br/>Node 22 LTS IT Helpdesk Bot<br/>publicNetworkAccess: Disabled"]:::app
+        INT["VNet integration + Route All<br/>snet-app-int 10.1.1.0/24<br/>rt-bt-p6-egress"]:::net
     end
     subgraph HUB["Hub VNet vnet-bt-p6-hub 10.0.0.0/16"]
-        FW["Azure Firewall Standard afw-bt-p6<br/>10.0.1.4 · policy afwp-bt-p6<br/>TCP 443 FQDN allowlist"]:::fw
+        FW["Hub Azure Firewall Standard<br/>10.0.1.4<br/>TCP 443 FQDN allowlist"]:::fw
     end
-    MS["Microsoft Entra ID and<br/>Bot Framework endpoints"]:::edge
+    TKT["Ticketing / ITSM API<br/>Live lab simulates Ticket 4821 locally"]:::edge
+    REPLY["Bot Framework reply endpoint<br/>smba.trafficmanager.net"]:::bot
 
     U --> BOT
-    BOT -->|"POST /api/messages + bearer token"| W
-    W ==>|"Private Link origin (Approved)"| APP
-    APP -->|"outbound"| INT
-    INT -->|"UDR 0.0.0.0/0 → 10.0.1.4"| FW
-    FW --> MS
+    ENTRA -->|"signs inbound JWT"| BOT
+    BOT -->|"POST /api/messages + JWT"| W
+    W ==>|"Private Link"| PL
+    PL --> APP
+    APP --> INT
+    INT -->|"UDR 0.0.0.0/0 to 10.0.1.4"| FW
+    FW -->|"signing keys and reply token"| ENTRA
+    FW -->|"production ticket lookup"| TKT
+    FW -->|"reply POST"| REPLY
+    REPLY --> BOT
+    BOT --> U
 
     classDef edge fill:#DBEAFE,stroke:#1D4ED8,color:#1E3A8A
     classDef bot fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
@@ -148,6 +192,8 @@ flowchart LR
     classDef app fill:#DCFCE7,stroke:#16A34A,color:#14532D
     classDef net fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95
     classDef fw fill:#FFEDD5,stroke:#EA580C,color:#7C2D12
+    classDef priv fill:#D1FAE5,stroke:#047857,color:#064E3B
+    classDef id fill:#F3E8FF,stroke:#7E22CE,color:#581C87
 ```
 
 **How traffic flows**
@@ -242,7 +288,7 @@ So the public component is the Bot Service, which is operated by Microsoft, whil
 
 ## Production Readiness
 
-### Cost drivers (list prices checked December 26, 2026)
+### Cost drivers (list prices checked December 27, 2026)
 
 Prices are US dollar pay-as-you-go list prices from the Azure Retail Prices API for West US 2 where the meter is regional. Confirm current prices in the Azure pricing calculator before budgeting.
 
@@ -250,7 +296,7 @@ Prices are US dollar pay-as-you-go list prices from the Azure Retail Prices API 
 |---|---|---|---|
 | Azure Front Door Premium | `Premium_AzureFrontDoor` | Base fee per profile, plus requests and data transfer | $330 per month base fee; $0.015 per 10,000 requests (Zone 1, first tier). Managed WAF rules and Private Link origins have no extra fee. |
 | Azure Firewall Standard | Standard | Deployment hours, plus data processed | $1.25 per deployment hour (about $913 per month at 730 hours); $0.016 per GB processed |
-| App Service plan | B1 Linux | Plan hours | $0.017 per hour (about $12 per month) |
+| App Service plan | P0v3 Linux (December 27 redeploy) | Plan hours | $0.0775 per hour (about $57 per month at 730 hours). The December 26 network stub used B1 Linux at $0.017 per hour (about $12 per month). |
 | Azure Bot Service | `F0` | Standard channel messages (Microsoft Teams is a standard channel) | $0 for standard channel messages on `F0` |
 | Log Analytics (recommended) | Pay-as-you-go | GB ingested | $2.30 per GB (Analytics Logs) |
 
@@ -262,7 +308,7 @@ The hub firewall is normally shared by many spokes, so its cost is usually alloc
 |---|---|---|
 | Azure Front Door | Global anycast edge | Front Door routes around unhealthy edge locations and origins. See the Microsoft SLA for Azure Front Door for the current availability commitment. |
 | Azure Bot Service | Microsoft-managed, global resource | Keep the messaging endpoint on the Front Door host name. |
-| App Service | Single B1 instance in the lab | B1 is not zone redundant. For production, use a zone-redundant plan (Premium v3 or higher in a supported region) and consider a second region behind the same Front Door profile. |
+| App Service | Single P0v3 instance in the December 27 redeploy | The lab did not enable zone redundancy. For production, use a zone-redundant Premium v3 plan in a region that supports Availability Zones, and consider a second region behind the same Front Door profile. |
 | Azure Firewall | Single instance in the lab | Use a zone-redundant firewall deployment, which Microsoft documents as achieving the highest uptime SLA, and share it across spokes. |
 | Multi-region failover | Not deployed in the lab | Front Door can fail over between regional origins. Front Door Private Link requires a region with Availability Zones. |
 

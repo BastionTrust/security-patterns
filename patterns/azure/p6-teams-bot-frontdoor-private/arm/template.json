@@ -98,21 +98,25 @@
     },
     "linuxFxVersion": {
       "type": "string",
-      "defaultValue": "PYTHON|3.11",
+      "defaultValue": "NODE|22-lts",
       "metadata": {
-        "description": "Linux runtime stack for the Web App."
+        "description": "Linux runtime stack for the Web App. The December 27, 2026 IT Helpdesk Bot redeploy used NODE|22-lts."
       }
     },
     "egressAllowedFqdns": {
       "type": "array",
       "defaultValue": [
         "login.microsoftonline.com",
-        "sts.windows.net",
+        "login.botframework.com",
         "*.botframework.com",
-        "smba.trafficmanager.net"
+        "*.trafficmanager.net",
+        "*.microsoftonline.com",
+        "sts.windows.net",
+        "login.live.com",
+        "*.azurewebsites.net"
       ],
       "metadata": {
-        "description": "TCP 443 FQDNs the bot's integration subnet (10.1.1.0/24) may reach through Azure Firewall. Add your bot's own dependencies (for example a database or storage) explicitly."
+        "description": "TCP 443 FQDNs the bot integration subnet (10.1.1.0/24) may reach through Azure Firewall. Defaults match the December 27, 2026 live lab allowlist. Add the production Ticketing / ITSM API domain name explicitly."
       }
     },
     "botName": {
@@ -146,6 +150,13 @@
       "metadata": {
         "description": "Azure Bot pricing tier. The live lab used F0 (free)."
       }
+    },
+    "appServicePlanSku": {
+      "type": "string",
+      "defaultValue": "P0v3",
+      "metadata": {
+        "description": "App Service plan SKU. The December 27, 2026 IT Helpdesk Bot redeploy used P0v3 Linux. The December 26 network stub used B1."
+      }
     }
   },
   "variables": {},
@@ -171,7 +182,10 @@
         "sku": {
           "tier": "Standard"
         },
-        "threatIntelMode": "Alert"
+        "threatIntelMode": "Alert",
+        "dnsSettings": {
+          "enableProxy": true
+        }
       },
       "type": "Microsoft.Network/firewallPolicies"
     },
@@ -298,11 +312,9 @@
         "zoneRedundant": false
       },
       "sku": {
-        "capacity": 1,
-        "family": "B",
-        "name": "B1",
-        "size": "B1",
-        "tier": "Basic"
+        "name": "[parameters('appServicePlanSku')]",
+        "tier": "PremiumV3",
+        "capacity": 1
       },
       "type": "Microsoft.Web/serverfarms"
     },
@@ -589,10 +601,14 @@
       "apiVersion": "2025-03-01",
       "dependsOn": [
         "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]",
-        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]"
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('spokeVnetName'), 'snet-app-int')]",
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('botIdentityName'))]"
       ],
       "identity": {
-        "type": "SystemAssigned"
+        "type": "SystemAssigned, UserAssigned",
+        "userAssignedIdentities": {
+          "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('botIdentityName'))]": {}
+        }
       },
       "kind": "app,linux",
       "location": "[parameters('location')]",
@@ -865,6 +881,23 @@
         "properties": {
           "isEnabled": true
         }
+      }
+    },
+    {
+      "type": "Microsoft.Web/sites/config",
+      "apiVersion": "2025-03-01",
+      "name": "[concat(parameters('webAppName'), '/appsettings')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]",
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('botIdentityName'))]"
+      ],
+      "properties": {
+        "MicrosoftAppType": "UserAssignedMSI",
+        "MicrosoftAppId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('botIdentityName')), '2023-01-31').clientId]",
+        "MicrosoftAppTenantId": "[subscription().tenantId]",
+        "WEBSITES_PORT": "3978",
+        "PORT": "3978",
+        "SCM_DO_BUILD_DURING_DEPLOYMENT": "true"
       }
     }
   ],

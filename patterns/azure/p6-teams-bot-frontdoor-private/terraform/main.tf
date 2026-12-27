@@ -71,7 +71,12 @@ resource "azurerm_firewall_policy" "hub" {
   resource_group_name      = azurerm_resource_group.p6.name
   sku                      = "Standard"
   threat_intelligence_mode = "Alert"
-  tags                     = var.tags
+
+  dns {
+    proxy_enabled = true
+  }
+
+  tags = var.tags
 }
 
 # TCP 443 egress allow list for the bot integration subnet (lab: Entra ID and Bot Framework endpoints).
@@ -197,14 +202,14 @@ resource "azurerm_virtual_network_peering" "spoke_to_hub" {
 }
 
 # ---------------------------------------------------------------------------
-# App Service: B1 Linux plan + Web App with system-assigned managed identity
+# App Service: P0v3 Linux plan + Web App with system-assigned and user-assigned managed identity
 # ---------------------------------------------------------------------------
 resource "azurerm_service_plan" "p6" {
   name                = "asp-bt-p6"
   location            = azurerm_resource_group.p6.location
   resource_group_name = azurerm_resource_group.p6.name
   os_type             = "Linux"
-  sku_name            = "B1"
+  sku_name            = var.app_service_plan_sku
   tags                = var.tags
 }
 
@@ -228,7 +233,17 @@ resource "azurerm_linux_web_app" "p6" {
   webdeploy_publish_basic_authentication_enabled = false
 
   identity {
-    type = "SystemAssigned"
+    type         = "SystemAssigned, UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.bot.id]
+  }
+
+  app_settings = {
+    MicrosoftAppType               = "UserAssignedMSI"
+    MicrosoftAppId                 = azurerm_user_assigned_identity.bot.client_id
+    MicrosoftAppTenantId           = data.azurerm_client_config.current.tenant_id
+    WEBSITES_PORT                  = "3978"
+    PORT                           = "3978"
+    SCM_DO_BUILD_DURING_DEPLOYMENT = "true"
   }
 
   site_config {
@@ -240,7 +255,7 @@ resource "azurerm_linux_web_app" "p6" {
     scm_minimum_tls_version = "1.2"
 
     application_stack {
-      python_version = var.python_version
+      node_version = var.node_version
     }
   }
 

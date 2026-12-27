@@ -26,9 +26,13 @@
     "egressAllowedFqdns": {
       "value": [
         "login.microsoftonline.com",
-        "sts.windows.net",
+        "login.botframework.com",
         "*.botframework.com",
-        "smba.trafficmanager.net"
+        "*.trafficmanager.net",
+        "*.microsoftonline.com",
+        "sts.windows.net",
+        "login.live.com",
+        "*.azurewebsites.net"
       ]
     }
   }

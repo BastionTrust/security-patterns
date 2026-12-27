@@ -17,7 +17,7 @@ Set these Web App application settings. Do not hard-code the identity client ID 
 | PORT | 3978 |
 | SCM_DO_BUILD_DURING_DEPLOYMENT | true |
 
-Assign the same user-assigned managed identity to the Web App. Azure Bot Service bot-bt-p6-lab uses that identity (msaAppType = UserAssignedMSI) and its messaging endpoint is the Front Door hostname plus /api/messages.
+Assign the same user-assigned managed identity to the Web App. Azure Bot Service bot-bt-p6 uses that identity (msaAppType = UserAssignedMSI) and its messaging endpoint is the Front Door hostname plus /api/messages.
 
 Startup command: node index.js (npm start).
 

@@ -1,4 +1,4 @@
-// BastionTrust Pattern P6 — IT Helpdesk Bot
+// BastionTrust Pattern P6: IT Helpdesk Bot
 // Real Bot Framework SDK bot. Inbound POST /api/messages is authenticated by
 // CloudAdapter + ConfigurationBotFrameworkAuthentication using a user-assigned
 // managed identity (no client secret).

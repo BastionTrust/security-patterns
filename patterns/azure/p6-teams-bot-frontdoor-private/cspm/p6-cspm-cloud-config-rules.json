@@ -153,9 +153,9 @@
       "title": "Firewall policy allows only the bot egress FQDN list",
       "resourceType": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
       "property": "application rules targetFqdns",
-      "expected": "Approved allowlist only (lab: login.microsoftonline.com, sts.windows.net, *.botframework.com, smba.trafficmanager.net) on TCP 443",
+      "expected": "Approved allowlist only (December 27, 2026 lab: login.microsoftonline.com, login.botframework.com, *.botframework.com, *.trafficmanager.net, *.microsoftonline.com, sts.windows.net, login.live.com, *.azurewebsites.net) on TCP 443",
       "severity": "High",
-      "rationale": "Detects wildcard or unapproved egress destinations."
+      "rationale": "Outbound calls for Bot Framework signing keys, the Managed Identity reply token, the Bot Framework reply endpoint, and later the Ticketing / ITSM API must leave only through the hub firewall allowlist. The live lab simulates Ticket 4821 locally, so the ticketing domain is added in production."
     },
     {
       "id": "BT-P6-CCR-018",

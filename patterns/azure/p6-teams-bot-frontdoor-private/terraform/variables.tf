@@ -75,16 +75,22 @@ variable "bot_sku" {
   }
 }
 
-variable "python_version" {
-  description = "Python runtime version for the Linux Web App."
+variable "node_version" {
+  description = "Node.js runtime version for the Linux Web App. The December 27, 2026 IT Helpdesk Bot redeploy used 22-lts."
   type        = string
-  default     = "3.11"
+  default     = "22-lts"
+}
+
+variable "app_service_plan_sku" {
+  description = "App Service plan SKU. The December 27, 2026 IT Helpdesk Bot redeploy used P0v3 Linux. The December 26 network stub used B1."
+  type        = string
+  default     = "P0v3"
 }
 
 variable "egress_allowed_fqdns" {
   description = "TCP 443 FQDNs the bot integration subnet may reach through Azure Firewall. Add the bot's own dependencies explicitly."
   type        = list(string)
-  default     = ["login.microsoftonline.com", "sts.windows.net", "*.botframework.com", "smba.trafficmanager.net"]
+  default     = ["login.microsoftonline.com", "login.botframework.com", "*.botframework.com", "*.trafficmanager.net", "*.microsoftonline.com", "sts.windows.net", "login.live.com", "*.azurewebsites.net"]
 }
 
 variable "tags" {
