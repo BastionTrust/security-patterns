@@ -1,0 +1,9 @@
+# Example values for a West US 2 deployment (the region used by the live lab).
+# Change the globally unique names before deploying.
+resource_group_name      = "rg-bt-p6-demo"
+location                 = "westus2"
+web_app_name             = "app-bt-p6-demo"
+front_door_profile_name  = "afd-bt-p6-demo"
+front_door_endpoint_name = "ep-bt-p6-demo"
+waf_policy_name          = "wafbtp6demo"
+bot_name                 = "bot-bt-p6-demo"

@@ -13,6 +13,12 @@
 
 Internet traffic enters through **Azure Front Door Premium** with a **web application firewall (WAF)**, reaches the **App Service** origin only over **Private Link**, and the app's outbound traffic leaves through **regional VNet integration** and a spoke route table to a **hub Azure Firewall**. Backend services such as **Key Vault** are reachable only through private endpoints and private DNS. No third-party security products are required.
 
+<p align="center">
+  <img src="architecture-diagram-p1-live-lab.png" alt="Pattern P1 actual live-lab architecture: Internet users to Azure Front Door Premium with WAF, over Private Link to a 100% private App Service, outbound through VNet integration and the hub Azure Firewall, and a private Key Vault reached through a private endpoint and privatelink.vaultcore.azure.net" width="100%">
+</p>
+
+<p align="center"><em>Actual architecture of the P1 live lab deployed in BastionTrust-Lab (West US 2, December 26, 2026). Lab name suffixes are omitted.</em></p>
+
 | Folder | What it contains |
 |---|---|
 | [`arm/`](arm/) | Sanitized ARM template exported from the live lab, plus a parameters file |

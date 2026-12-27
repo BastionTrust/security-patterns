@@ -1,0 +1,203 @@
+{
+  "pattern": "P6",
+  "title": "BastionTrust Pattern P6 CSPM Cloud Configuration Rules",
+  "purpose": "Continuous posture-drift detection for Pattern P6 (Microsoft Teams and M365 Copilot bot on Azure Bot Service, Azure Front Door Premium WAF, Private Link origin, private App Service, hub Azure Firewall). Azure Policy provides preventive guardrails; these Cloud Configuration Rules (CCRs) are the detective layer for Cloud Security Posture Management (CSPM) tools such as Microsoft Defender for Cloud, Wiz, Prisma Cloud, and Orca Security.",
+  "evaluation": "Evaluate after deployment and continuously. A rule fails when the observed value differs from expected. Severity reflects the impact of drift on the P6 security boundary.",
+  "rules": [
+    {
+      "id": "BT-P6-CCR-001",
+      "title": "Bot Web App public network access is disabled",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.publicNetworkAccess",
+      "expected": "Disabled",
+      "severity": "Critical",
+      "rationale": "The origin must be reachable only through the Front Door Private Link origin."
+    },
+    {
+      "id": "BT-P6-CCR-002",
+      "title": "Front Door Private Link connection on the Web App is approved",
+      "resourceType": "Microsoft.Web/sites/privateEndpointConnections",
+      "property": "properties.privateLinkServiceConnectionState.status",
+      "expected": "Approved",
+      "severity": "High",
+      "rationale": "A pending connection means Front Door cannot reach the private origin."
+    },
+    {
+      "id": "BT-P6-CCR-003",
+      "title": "Front Door origin uses Private Link",
+      "resourceType": "Microsoft.Cdn/profiles/origingroups/origins",
+      "property": "properties.sharedPrivateLinkResource.groupId",
+      "expected": "sites",
+      "severity": "High",
+      "rationale": "A public origin would bypass the private origin design."
+    },
+    {
+      "id": "BT-P6-CCR-004",
+      "title": "Front Door profile is Premium",
+      "resourceType": "Microsoft.Cdn/profiles",
+      "property": "sku.name",
+      "expected": "Premium_AzureFrontDoor",
+      "severity": "High",
+      "rationale": "Managed WAF rule sets and Private Link origins require Premium."
+    },
+    {
+      "id": "BT-P6-CCR-005",
+      "title": "Front Door WAF policy is enabled and in Prevention mode",
+      "resourceType": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies",
+      "property": "properties.policySettings.mode / enabledState",
+      "expected": "Prevention / Enabled",
+      "severity": "Critical",
+      "rationale": "Detection mode logs attacks without blocking them."
+    },
+    {
+      "id": "BT-P6-CCR-006",
+      "title": "WAF has Default Rule Set and Bot Manager rule sets",
+      "resourceType": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies",
+      "property": "properties.managedRules.managedRuleSets",
+      "expected": "Microsoft_DefaultRuleSet (2.1 or later, Block) and Microsoft_BotManagerRuleSet 1.1",
+      "severity": "High",
+      "rationale": "Layer 7 inspection and bot protection at the edge."
+    },
+    {
+      "id": "BT-P6-CCR-007",
+      "title": "WAF custom rule restricts paths to the bot endpoints",
+      "resourceType": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies",
+      "property": "properties.customRules.rules[name=BlockNonBotPaths]",
+      "expected": "Enabled, action Block, priority 100",
+      "severity": "Medium",
+      "rationale": "Only / and /api/messages should reach the bot."
+    },
+    {
+      "id": "BT-P6-CCR-008",
+      "title": "WAF policy is attached to the Front Door endpoint",
+      "resourceType": "Microsoft.Cdn/profiles/securitypolicies",
+      "property": "properties.parameters.associations",
+      "expected": "Endpoint ep-bt-p6 associated with patterns /*",
+      "severity": "High",
+      "rationale": "An unattached WAF policy inspects nothing."
+    },
+    {
+      "id": "BT-P6-CCR-009",
+      "title": "Front Door route caching is disabled and HTTPS only",
+      "resourceType": "Microsoft.Cdn/profiles/afdendpoints/routes",
+      "property": "properties.cacheConfiguration / supportedProtocols / forwardingProtocol",
+      "expected": "no cache configuration / Https / HttpsOnly",
+      "severity": "Medium",
+      "rationale": "Bot callbacks must always reach the bot over HTTPS."
+    },
+    {
+      "id": "BT-P6-CCR-010",
+      "title": "Web App requires HTTPS and TLS 1.2 or later",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.httpsOnly / siteConfig.minTlsVersion",
+      "expected": "true / 1.2",
+      "severity": "High",
+      "rationale": "Protects data in transit."
+    },
+    {
+      "id": "BT-P6-CCR-011",
+      "title": "SCM and FTP basic authentication are disabled",
+      "resourceType": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+      "property": "properties.allow (scm and ftp)",
+      "expected": "false",
+      "severity": "High",
+      "rationale": "Removes username and password publishing credentials."
+    },
+    {
+      "id": "BT-P6-CCR-012",
+      "title": "FTPS is disabled",
+      "resourceType": "Microsoft.Web/sites/config",
+      "property": "properties.ftpsState",
+      "expected": "Disabled",
+      "severity": "Medium",
+      "rationale": "Removes an unused publishing channel."
+    },
+    {
+      "id": "BT-P6-CCR-013",
+      "title": "Web App uses regional VNet integration with Route All",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.virtualNetworkSubnetId / properties.vnetRouteAllEnabled or outboundVnetRouting.applicationTraffic",
+      "expected": "snet-app-int / true",
+      "severity": "High",
+      "rationale": "Outbound traffic must enter the spoke so the route table can send it to the hub firewall."
+    },
+    {
+      "id": "BT-P6-CCR-014",
+      "title": "Integration subnet routes 0.0.0.0/0 to the hub firewall",
+      "resourceType": "Microsoft.Network/routeTables",
+      "property": "properties.routes[name=default-to-afw]",
+      "expected": "0.0.0.0/0, VirtualAppliance, firewall private IP; route table attached to snet-app-int",
+      "severity": "High",
+      "rationale": "Without the user-defined route, egress bypasses inspection."
+    },
+    {
+      "id": "BT-P6-CCR-015",
+      "title": "Integration subnet has default outbound access disabled",
+      "resourceType": "Microsoft.Network/virtualNetworks/subnets",
+      "property": "properties.defaultOutboundAccess",
+      "expected": "false",
+      "severity": "Medium",
+      "rationale": "Private subnet, as deployed in the lab."
+    },
+    {
+      "id": "BT-P6-CCR-016",
+      "title": "Hub and spoke peerings are connected",
+      "resourceType": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "property": "properties.peeringState",
+      "expected": "Connected (both directions)",
+      "severity": "High",
+      "rationale": "Egress to the hub firewall depends on peering."
+    },
+    {
+      "id": "BT-P6-CCR-017",
+      "title": "Firewall policy allows only the bot egress FQDN list",
+      "resourceType": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
+      "property": "application rules targetFqdns",
+      "expected": "Approved allowlist only (lab: login.microsoftonline.com, sts.windows.net, *.botframework.com, smba.trafficmanager.net) on TCP 443",
+      "severity": "High",
+      "rationale": "Detects wildcard or unapproved egress destinations."
+    },
+    {
+      "id": "BT-P6-CCR-018",
+      "title": "Azure Bot uses a user-assigned managed identity",
+      "resourceType": "Microsoft.BotService/botServices",
+      "property": "properties.msaAppType",
+      "expected": "UserAssignedMSI",
+      "severity": "Medium",
+      "rationale": "Avoids client secrets that expire or leak."
+    },
+    {
+      "id": "BT-P6-CCR-019",
+      "title": "Azure Bot messaging endpoint points to Front Door /api/messages",
+      "resourceType": "Microsoft.BotService/botServices",
+      "property": "properties.endpoint",
+      "expected": "https://<front-door-endpoint-host>/api/messages",
+      "severity": "Critical",
+      "rationale": "An endpoint set to the Web App host name bypasses the WAF and fails because the origin is private."
+    },
+    {
+      "id": "BT-P6-CCR-020",
+      "title": "Microsoft Teams channel is enabled",
+      "resourceType": "Microsoft.BotService/botServices/channels",
+      "property": "MsTeamsChannel properties.isEnabled",
+      "expected": "true",
+      "severity": "Low",
+      "rationale": "Availability of the Teams channel."
+    },
+    {
+      "id": "BT-P6-CCR-021",
+      "title": "Diagnostic settings send logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "logs enabled for Front Door (access and WAF logs), Web App (HTTP logs), Azure Firewall (application rule logs)",
+      "expected": "Configured with a Log Analytics workspace destination",
+      "severity": "High",
+      "rationale": "Detective visibility for WAF blocks, origin requests, and egress denies. Diagnostic settings were not deployed in the lab."
+    }
+  ],
+  "platformMapping": {
+    "Microsoft Defender for Cloud": "Use Defender CSPM and custom recommendations or Azure Policy compliance surfaced in Defender for Cloud. Built-in recommendations cover App Service public access, HTTPS, and diagnostic logs; map custom P6 checks to the policy initiative.",
+    "Wiz": "Create cloud configuration rules or use the Wiz policy framework against Azure resource configuration properties listed above.",
+    "Prisma Cloud": "Create custom config policies (RQL) for the listed resource types and properties.",
+    "Orca Security": "Create custom alerts or use configuration checks mapped to the listed properties."
+  }
+}

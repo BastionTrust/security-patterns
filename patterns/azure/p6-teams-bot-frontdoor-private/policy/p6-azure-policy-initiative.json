@@ -1,0 +1,443 @@
+{
+  "$comment": "BastionTrust Pattern P6 Azure Policy package. Create each item in definitions, then create the initiative, then assign the initiative in Audit mode first and switch to Deny after reviewing compliance. Diagnostic settings guidance is included separately because it relies on built-in DeployIfNotExists policies.",
+  "definitions": [
+    {
+      "name": "bt-p6-webapp-public-network-access-disabled",
+      "properties": {
+        "displayName": "BastionTrust P6: Bot Web Apps must have public network access disabled",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "Pattern P6 reaches the bot Web App only through the Azure Front Door Premium Private Link origin. Non-compliant when publicNetworkAccess is not Disabled.",
+        "metadata": {
+          "category": "BastionTrust Pattern P6",
+          "version": "1.0.0"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "defaultValue": "Audit",
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+            }
+          }
+        },
+        "policyRule": {
+          "if": {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Web/sites"
+              },
+              {
+                "field": "kind",
+                "notContains": "functionapp"
+              },
+              {
+                "field": "Microsoft.Web/sites/publicNetworkAccess",
+                "notEquals": "Disabled"
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    },
+    {
+      "name": "bt-p6-webapp-basic-auth-ftp-https",
+      "properties": {
+        "displayName": "BastionTrust P6: Bot Web Apps must disable SCM/FTP basic authentication, disable FTPS, and require HTTPS",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "Non-compliant when an SCM or FTP basic publishing credentials policy allows basic authentication, when FTPS state is not Disabled, or when the Web App is not HTTPS only. Also assign the built-in definitions 'App Service apps should have local authentication methods disabled for FTP and SCM deployments' to catch apps where the basic publishing credentials child resources were never created.",
+        "metadata": {
+          "category": "BastionTrust Pattern P6",
+          "version": "1.0.0"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "defaultValue": "Audit",
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+            }
+          }
+        },
+        "policyRule": {
+          "if": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "field": "type",
+                    "equals": "Microsoft.Web/sites/basicPublishingCredentialsPolicies"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/basicPublishingCredentialsPolicies/allow",
+                    "notEquals": "false"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "field": "type",
+                    "equals": "Microsoft.Web/sites"
+                  },
+                  {
+                    "field": "kind",
+                    "notContains": "functionapp"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/httpsOnly",
+                    "notEquals": "true"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "field": "type",
+                    "equals": "Microsoft.Web/sites/config"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/config/ftpsState",
+                    "notEquals": "Disabled"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    },
+    {
+      "name": "bt-p6-webapp-vnet-route-all",
+      "properties": {
+        "displayName": "BastionTrust P6: Bot Web Apps must route all outbound traffic through VNet integration",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "Pattern P6 sends bot outbound traffic into the spoke VNet so the route table steers it to the hub Azure Firewall. Uses vnetRouteAllEnabled for API versions before 2024-11-01 and outboundVnetRouting for later versions.",
+        "metadata": {
+          "category": "BastionTrust Pattern P6",
+          "version": "1.0.0"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "defaultValue": "Audit",
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+            }
+          }
+        },
+        "policyRule": {
+          "if": {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Web/sites"
+              },
+              {
+                "field": "kind",
+                "notContains": "functionapp"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "value": "[requestContext().apiVersion]",
+                        "less": "2024-11-01"
+                      },
+                      {
+                        "field": "Microsoft.Web/sites/vnetRouteAllEnabled",
+                        "notEquals": "true"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "value": "[requestContext().apiVersion]",
+                        "greaterOrEquals": "2024-11-01"
+                      },
+                      {
+                        "field": "Microsoft.Web/sites/outboundVnetRouting.applicationTraffic",
+                        "notEquals": "true"
+                      },
+                      {
+                        "field": "Microsoft.Web/sites/outboundVnetRouting.allTraffic",
+                        "notEquals": "true"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    },
+    {
+      "name": "bt-p6-afd-waf-prevention-mode",
+      "properties": {
+        "displayName": "BastionTrust P6: Front Door WAF policies must be enabled and in Prevention mode",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "A Front Door WAF policy in Detection mode logs but does not block. Pattern P6 requires Prevention.",
+        "metadata": {
+          "category": "BastionTrust Pattern P6",
+          "version": "1.0.0"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "defaultValue": "Audit",
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+            }
+          }
+        },
+        "policyRule": {
+          "if": {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies"
+              },
+              {
+                "anyOf": [
+                  {
+                    "field": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies/policySettings.mode",
+                    "notEquals": "Prevention"
+                  },
+                  {
+                    "field": "Microsoft.Network/frontdoorwebapplicationfirewallpolicies/policySettings.enabledState",
+                    "notEquals": "Enabled"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    },
+    {
+      "name": "bt-p6-bot-user-assigned-identity",
+      "properties": {
+        "displayName": "BastionTrust P6: Azure Bot Service should use a user-assigned managed identity instead of a client secret",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "Audit only in practice: flags Azure Bot resources whose Microsoft App type is not UserAssignedMSI, so the bot does not depend on a client secret that expires.",
+        "metadata": {
+          "category": "BastionTrust Pattern P6",
+          "version": "1.0.0"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "defaultValue": "Audit",
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+            }
+          }
+        },
+        "policyRule": {
+          "if": {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.BotService/botServices"
+              },
+              {
+                "field": "Microsoft.BotService/botServices/msaAppType",
+                "notEquals": "UserAssignedMSI"
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    }
+  ],
+  "initiative": {
+    "name": "bt-p6-security-baseline",
+    "properties": {
+      "displayName": "BastionTrust Pattern P6 security baseline",
+      "policyType": "Custom",
+      "description": "Preventive guardrails for Pattern P6 (Microsoft Teams and M365 Copilot bot: Azure Bot Service, Front Door Premium WAF, Private Link origin, private App Service, hub Azure Firewall). The effect parameter defaults to Audit so teams can review compliance before switching to Deny. Each policyDefinitions entry references a custom definition included in the definitions array of this file; create those definitions first and replace <scope> with the subscription or management group scope where they were created.",
+      "metadata": {
+        "category": "BastionTrust Pattern P6",
+        "version": "1.0.0"
+      },
+      "parameters": {
+        "effect": {
+          "type": "String",
+          "defaultValue": "Audit",
+          "allowedValues": [
+            "Audit",
+            "Deny",
+            "Disabled"
+          ],
+          "metadata": {
+            "displayName": "Effect",
+            "description": "Audit logs non-compliance, Deny blocks non-compliant create or update requests, Disabled turns the policy off."
+          }
+        }
+      },
+      "policyDefinitions": [
+        {
+          "policyDefinitionReferenceId": "p6-webapp-public-network-access-disabled",
+          "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p6-webapp-public-network-access-disabled",
+          "parameters": {
+            "effect": {
+              "value": "[parameters('effect')]"
+            }
+          },
+          "groupNames": [
+            "p6"
+          ]
+        },
+        {
+          "policyDefinitionReferenceId": "p6-webapp-basic-auth-ftp-https",
+          "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p6-webapp-basic-auth-ftp-https",
+          "parameters": {
+            "effect": {
+              "value": "[parameters('effect')]"
+            }
+          },
+          "groupNames": [
+            "p6"
+          ]
+        },
+        {
+          "policyDefinitionReferenceId": "p6-webapp-vnet-route-all",
+          "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p6-webapp-vnet-route-all",
+          "parameters": {
+            "effect": {
+              "value": "[parameters('effect')]"
+            }
+          },
+          "groupNames": [
+            "p6"
+          ]
+        },
+        {
+          "policyDefinitionReferenceId": "p6-afd-waf-prevention-mode",
+          "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p6-afd-waf-prevention-mode",
+          "parameters": {
+            "effect": {
+              "value": "[parameters('effect')]"
+            }
+          },
+          "groupNames": [
+            "p6"
+          ]
+        },
+        {
+          "policyDefinitionReferenceId": "p6-bot-user-assigned-identity",
+          "policyDefinitionId": "<scope>/providers/Microsoft.Authorization/policyDefinitions/bt-p6-bot-user-assigned-identity",
+          "parameters": {
+            "effect": {
+              "value": "[parameters('effect')]"
+            }
+          },
+          "groupNames": [
+            "p6"
+          ]
+        }
+      ],
+      "policyDefinitionGroups": [
+        {
+          "name": "p6",
+          "displayName": "Pattern P6 guardrails",
+          "description": "Controls verified in the BastionTrust P6 live lab."
+        }
+      ]
+    }
+  },
+  "diagnosticSettings": {
+    "note": "Diagnostic settings are extension resources and are not evaluated by the custom definitions above. Assign these built-in policies (DeployIfNotExists) so Front Door, the Web App, Azure Firewall, and the Bot Service send logs to Log Analytics.",
+    "builtInPolicies": [
+      {
+        "displayName": "Deploy Diagnostic Settings for Front Door to Log Analytics workspace",
+        "appliesTo": "Microsoft.Cdn/profiles"
+      },
+      {
+        "displayName": "App Service apps should have resource logs enabled",
+        "appliesTo": "Microsoft.Web/sites",
+        "effect": "AuditIfNotExists"
+      },
+      {
+        "displayName": "Resource logs in Azure Firewall should be enabled",
+        "appliesTo": "Microsoft.Network/azureFirewalls",
+        "effect": "AuditIfNotExists"
+      }
+    ],
+    "recommendedCategories": {
+      "Microsoft.Cdn/profiles": [
+        "FrontDoorAccessLog",
+        "FrontDoorWebApplicationFirewallLog",
+        "FrontDoorHealthProbeLog"
+      ],
+      "Microsoft.Web/sites": [
+        "AppServiceHTTPLogs",
+        "AppServiceConsoleLogs",
+        "AppServiceAppLogs",
+        "AppServiceAuditLogs",
+        "AppServiceIPSecAuditLogs"
+      ],
+      "Microsoft.Network/azureFirewalls": [
+        "AZFWApplicationRule",
+        "AZFWNetworkRule",
+        "AZFWDnsQuery"
+      ],
+      "Microsoft.BotService/botServices": [
+        "BotRequest (verify the category name in the diagnostic settings blade)"
+      ]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "westus2"
+    },
+    "webAppName": {
+      "value": "app-bt-p6-demo"
+    },
+    "frontDoorProfileName": {
+      "value": "afd-bt-p6-demo"
+    },
+    "frontDoorEndpointName": {
+      "value": "ep-bt-p6-demo"
+    },
+    "wafPolicyName": {
+      "value": "wafbtp6demo"
+    },
+    "botName": {
+      "value": "bot-bt-p6-demo"
+    },
+    "botIdentityName": {
+      "value": "id-bt-p6-bot"
+    },
+    "egressAllowedFqdns": {
+      "value": [
+        "login.microsoftonline.com",
+        "sts.windows.net",
+        "*.botframework.com",
+        "smba.trafficmanager.net"
+      ]
+    }
+  }
+}
