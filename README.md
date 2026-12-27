@@ -19,7 +19,6 @@ Every pattern here is walked through on the live cloud portal, checked against t
 
 - YouTube: [@BastionTrust](https://www.youtube.com/@BastionTrust)
 - Channel intro: [Welcome to BastionTrust | Practical End-to-End Cloud Security Architecture Patterns](https://youtu.be/nRkjm2dTP3k)
-- Website: [www.bastiontrust.com](https://www.bastiontrust.com)
 
 > [!TIP]
 > **Open-source ARB collaboration.** Treat this repository like a shared Architecture Review Board. Propose a pattern, report a live portal default that does not match the wizard, or request the next episode. Reviewers check every claim against the vendor's primary documentation, keep the verification date on portal labels, and reject anything that includes tenant IDs, subscription IDs, account emails, or secrets. Start with the [four technical accuracy rules](CONTRIBUTING.md#technical-accuracy-rules).
