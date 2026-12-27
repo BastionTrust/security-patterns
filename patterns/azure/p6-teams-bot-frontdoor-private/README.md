@@ -26,6 +26,94 @@ A Microsoft Teams or Microsoft 365 Copilot bot hosted on **Azure App Service** r
 | `terraform/` | Terraform using the `azurerm` provider (`~> 4.0`) |
 | `policy/` | Azure Policy custom definitions and the P6 security baseline initiative |
 | `cspm/` | CSPM Cloud Configuration Rules for continuous posture-drift detection |
+| `it-helpdesk-bot/` | Real Bot Framework SDK IT Helpdesk Bot (Node 22 LTS, user-assigned managed identity) deployed in the December 27, 2026 live lab |
+
+---
+
+## 💼 Typical enterprise use cases
+
+Pattern P6 is for a bot that employees talk to inside **Microsoft Teams** or **Microsoft 365 Copilot**, while the bot's own code has to reach private company systems. The user side is public by nature: Teams and Copilot are Microsoft cloud services, and they reach your bot through Azure Bot Service. The backend side is private: ticketing systems, HR and finance data, internal APIs, and secrets. Pattern P6 keeps that split clean. The public user plane ends at Azure Bot Service and the Front Door Premium WAF, and the bot code on App Service stays 100% private behind Private Link, with its outbound calls filtered by the hub firewall.
+
+| # | Use case | What the employee does | What the private backend does | Why this architecture matters |
+|---|---|---|---|---|
+| 1 | **IT Helpdesk & Access Bot in Teams** | Checks a ticket, asks for an account reset, or requests temporary access, right in Teams | Looks up the ticket in the internal ticketing system and calls identity or access-management APIs | Helpdesk bots handle account and access actions, so the endpoint must not be reachable from the open internet, and replies must come only from verified Bot Framework requests |
+| 2 | **HR / Finance Policy Assistant (M365 Copilot custom engine agent)** | Asks about private handbooks, benefits, payroll policy, or approval queues inside Teams or Copilot | Queries internal HR/finance databases, document stores, or a private AI model | Answers can contain personal and financial data, so the bot host and its data path stay private, and every request is inspected by the WAF first |
+| 3 | **DevOps / SecOps ChatOps Bot** | On-call engineers pull live cluster health or trigger incident runbooks from a Teams channel | Calls private cluster APIs, monitoring systems, and automation runbooks | A ChatOps bot that can trigger runbooks is a high-value target; Private Link removes the public origin, and the path rule limits the exposed surface to `/api/messages` |
+| 4 | **Sales / Field Operations Assistant** | Checks live inventory or customer order status without opening another portal | Reads from an internal ERP or order-management system | Customer and order data stays on the private network, while field staff keep working in Teams |
+
+**The live lab example.** The December 27, 2026 redeploy ran use case 1 as a real bot: the **BastionTrust IT Helpdesk Bot**, built with the Microsoft Bot Framework SDK on Node 22 LTS. In **Test in Web Chat**, the message `Check status of ticket 4821` came back with `Ticket #4821: VPN certificate renewal for Finance team`, `Status: In Progress (Tier-2 Network Ops)`, delivered through Azure Bot Service, Front Door Premium with the WAF, and Private Link to the private Web App. The lab ticket catalog is in memory inside the bot (tickets 4821, 3107, and 5590). A production helpdesk bot would look tickets up in the internal ticketing system over the private network. The bot source is in [`it-helpdesk-bot/`](it-helpdesk-bot/).
+
+All four use cases share the same infrastructure. Only the bot logic and the backend it calls change.
+
+---
+
+## 🛠️ Step-by-step app-team configuration walkthrough
+
+This is the order an application team sets Pattern P6 up from scratch, as it was done in the live lab. Deploy the infrastructure first with the ARM, Bicep, or Terraform in this repository (hub and spoke virtual networks, peering, route table, firewall, Front Door Premium, and the App Service plan), then follow these steps for the bot itself.
+
+### Step 1 — Create the User-Assigned Managed Identity
+
+1. Create a user-assigned managed identity, `id-bt-p6-bot`.
+2. Record its **Client ID**. This becomes the bot's Microsoft App ID. There is **no client secret** and no app password to store or rotate.
+3. Later, assign this same identity to the Web App (Web App → **Identity** → **User assigned** → **Add**).
+
+### Step 2 — Deploy the Bot Framework SDK app
+
+1. Use the sample in [`it-helpdesk-bot/`](it-helpdesk-bot/): `CloudAdapter` with `ConfigurationBotFrameworkAuthentication`, which reads the identity settings from environment variables and validates the Bot Framework bearer token on every `POST /api/messages`.
+2. Host it on a **Linux App Service** running **Node 22 LTS** (`NODE|22-lts`). Node 20 LTS was no longer offered in the Linux runtime list on December 27, 2026. The live redeploy used a P0v3 plan.
+3. Set the Web App application settings (Web App → **Environment variables**):
+
+   | App setting | Value |
+   |---|---|
+   | `MicrosoftAppType` | `UserAssignedMSI` |
+   | `MicrosoftAppId` | Client ID of `id-bt-p6-bot` |
+   | `MicrosoftAppTenantId` | Tenant ID of the subscription |
+   | `WEBSITES_PORT` | `3978` |
+   | `PORT` | `3978` |
+   | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` |
+
+4. Startup command: `node index.js` (`npm start`).
+5. Turn on **HTTPS Only**, and disable **basic authentication** for both the SCM/Kudu and FTP publishing endpoints, and set FTP state to Disabled.
+6. Deploy the zip (`az webapp deploy --type zip`) **while public network access is still enabled**, or from a runner inside the virtual network. Lock the app down in Step 5.
+
+### Step 3 — Create Azure Bot Service and connect the channels
+
+1. Create an **Azure Bot** on the **F0** tier with app type **User-Assigned Managed Identity**, and select `id-bt-p6-bot`.
+2. Set **Configuration** → **Messaging endpoint** to `https://<frontdoor-endpoint>/api/messages`. The bot service calls Front Door, never the Web App's own host name.
+3. On **Channels**, enable **Microsoft Teams** and **Web Chat**. The lab also had Direct Line connected. All three showed **Healthy**.
+4. Leave public network access on the Azure Bot **Enabled**. Teams requires it (see below).
+
+### Step 4 — Configure Azure Front Door Premium
+
+1. **Origin group** `og-bot-app`, origin `orig-bot-app`: target the Web App, turn on **Private Link**, sub-resource `sites`, region West US 2.
+2. On the Web App, open **Networking** → **Private endpoints** and **Approve** the pending Front Door private endpoint connection.
+3. **Route** `route-bot`: `/*`, HTTPS only with HTTPS redirect, **caching disabled**, linked to the default domain. Do not strip or block the `Authorization` header, because it carries the Bot Framework bearer token.
+4. **WAF policy** `wafpbtp6`: **Prevention** mode, Microsoft Default Rule Set 2.1 (Block) and Bot Manager 1.1, plus the custom rule `BlockNonBotPaths`, which blocks any path other than `/` and `/api/messages`. Attach it to the endpoint with a security policy. For production, choose the latest Default Rule Set (2.2).
+
+### Step 5 — Lock down the App Service and route outbound traffic
+
+1. Set the Web App **Public network access** to **Disabled**. This closes both the main site and the Kudu/SCM site to the public internet; direct requests get `403 Ip Forbidden`.
+2. Enable **regional VNet integration** into `snet-app-int` (`10.1.1.0/24`) in the spoke.
+3. Turn on **Route All** (`vnetRouteAllEnabled=true`) so outbound internet traffic enters the virtual network.
+4. Confirm the route table `rt-bt-p6-egress` on `snet-app-int` sends `0.0.0.0/0` to the hub firewall private IP `10.0.1.4`.
+
+### Step 6 — Configure the hub Azure Firewall outbound allowlist
+
+1. In firewall policy `afwp-bt-p6`, rule collection group `rcg-bot-egress` (priority 200), application rule `allow-bot-entra-https` allows **HTTPS 443** from `10.1.1.0/24` to these FQDNs, as read from the live lab on December 27, 2026:
+   - `login.microsoftonline.com`
+   - `login.botframework.com`
+   - `*.botframework.com`
+   - `*.trafficmanager.net`
+   - `*.microsoftonline.com`
+   - `sts.windows.net`
+   - `login.live.com`
+   - `*.azurewebsites.net`
+2. TLS inspection is off for this rule (`terminateTLS: false`; the firewall is Standard). If you use Azure Firewall Premium TLS inspection, bypass inspection for the Microsoft sign-in and Bot Framework endpoints.
+3. **DNS proxy** is enabled on the firewall policy, so the app resolves these names through the firewall.
+4. Watch the firewall application rule logs during testing and add any destination your bot actually needs.
+
+> [!NOTE]
+> The ARM, Bicep, and Terraform defaults in this repository still describe the December 26 deployment: a Python 3.11 runtime on a B1 plan, and the shorter egress list `login.microsoftonline.com`, `sts.windows.net`, `*.botframework.com`, `smba.trafficmanager.net`. For the IT Helpdesk Bot, set the runtime to `NODE|22-lts` and use the December 27 allowlist above.
 
 ---
 
@@ -69,7 +157,7 @@ flowchart LR
 3. **WAF inspection:** the Front Door WAF, in Prevention mode, inspects the request with the Default Rule Set, Bot Manager, and the custom rule `BlockNonBotPaths`, which allows only `/` and `/api/messages`.
 4. **Private Link to the origin:** Front Door forwards allowed requests to the Web App through its Private Link origin. The private endpoint is managed by Front Door, and its connection on the Web App was approved manually in the lab.
 5. **Origin lockdown:** with `publicNetworkAccess: Disabled`, the Web App and its Kudu/SCM site reject direct public requests with `403 Ip Forbidden`.
-6. **Application authentication:** production bot code validates the Bot Framework bearer token (issuer, audience, signature, and expiry) before running bot logic. The lab app was a stub that returned `200` without validating the token.
+6. **Application authentication:** the bot validates the Bot Framework bearer token (issuer, audience, signature, and expiry) before running bot logic. In the December 27, 2026 redeploy, the real Bot Framework SDK IT Helpdesk Bot returned `401` to a forged request with no valid token.
 7. **Outbound:** regional VNet integration puts the app's outbound traffic into `snet-app-int`. With Route All enabled, the route `0.0.0.0/0` → `10.0.1.4` sends it across VNet peering to the hub Azure Firewall, which allows only the listed FQDNs on TCP 443.
 
 ### Live lab resources
@@ -83,18 +171,35 @@ flowchart LR
 | Security policy | `sp-bt-p6-waf` | WAF attached to `ep-bt-p6`, patterns `/*` |
 | Origin group / origin | `og-bot-app` / `orig-bot-app` | Private Link, sub-resource `sites`, West US 2 |
 | Route | `route-bot` | `/*`, HTTPS only, HTTPS redirect, caching off, default domain linked |
-| App Service plan / Web App | `asp-bt-p6` / `app-bt-p6` | B1 Linux, Python 3.11, `publicNetworkAccess: Disabled`, Private Link connection `Approved`, HTTPS only, TLS 1.2, FTPS disabled, SCM/FTP basic auth off, Route All on |
+| App Service plan / Web App | `asp-bt-p6` / `app-bt-p6` | December 26: B1 Linux, Python 3.11 stub. December 27 redeploy: P0v3 Linux, Node 22 LTS, IT Helpdesk Bot. `publicNetworkAccess: Disabled`, Private Link connection `Approved`, HTTPS only, TLS 1.2, FTPS disabled, SCM/FTP basic auth off, Route All on |
 | Spoke VNet | `vnet-bt-p6-spoke` (`10.1.0.0/16`) | `snet-app-int` `10.1.1.0/24` (delegated to `Microsoft.Web/serverFarms`, private subnet); `snet-pe` `10.1.2.0/24` created but unused |
 | Route table | `rt-bt-p6-egress` | `default-to-afw`: `0.0.0.0/0` → virtual appliance `10.0.1.4` |
 | Hub VNet | `vnet-bt-p6-hub` (`10.0.0.0/16`) | `AzureFirewallSubnet` `10.0.1.0/26`; peering connected both ways |
 | Azure Firewall | `afw-bt-p6` | Standard, private IP `10.0.1.4`, public IP `pip-afw-bt-p6`, policy `afwp-bt-p6` |
-| Firewall policy rule | `allow-bot-egress` / `allow-bot-entra-https` | Allow, source `10.1.1.0/24`, HTTPS 443, FQDNs `login.microsoftonline.com`, `sts.windows.net`, `*.botframework.com`, `smba.trafficmanager.net` |
+| Firewall policy rule | `allow-bot-egress` / `allow-bot-entra-https` | Allow, source `10.1.1.0/24`, HTTPS 443, December 26 FQDNs `login.microsoftonline.com`, `sts.windows.net`, `*.botframework.com`, `smba.trafficmanager.net`. December 27 redeploy FQDNs `login.microsoftonline.com`, `login.botframework.com`, `*.botframework.com`, `*.trafficmanager.net`, `*.microsoftonline.com`, `sts.windows.net`, `login.live.com`, `*.azurewebsites.net`; DNS proxy enabled |
 
 ---
 
 ## ✅ Live lab verification results
 
-Verified in **BastionTrust-Lab**, resource group `rg-bt-p6-lab`, West US 2, on **December 26, 2026**. Host names below use the generic lab pattern.
+### December 27, 2026 — real IT Helpdesk Bot redeploy
+
+The lab was redeployed in **BastionTrust-Lab**, resource group `rg-bt-p6-lab`, West US 2, with the real Bot Framework SDK IT Helpdesk Bot (Node 22 LTS, user-assigned managed identity, JWT validation on). Host names below use the generic lab pattern.
+
+| # | Check | Request | Observed | Result |
+|---|---|---|---|---|
+| 1 | Direct origin blocked | `GET https://app-bt-p6-<suffix>.azurewebsites.net/api/messages` | `403` | ✅ PASS |
+| 2 | Kudu/SCM blocked | `GET https://app-bt-p6-<suffix>.scm.azurewebsites.net` | `403` | ✅ PASS |
+| 3 | Custom rule `BlockNonBotPaths` | Request to a path other than `/api/messages` through Front Door | `403` | ✅ PASS |
+| 4 | WAF Prevention mode, SQL injection / XSS attack | Attack query through `https://ep-bt-p6-<suffix>.azurefd.net/` | `403`, blocked by the WAF | ✅ PASS |
+| 5 | Forged, unauthenticated bot request | `POST https://ep-bt-p6-<suffix>.azurefd.net/api/messages` with no valid Bot Framework bearer token | `401` from the Bot Framework SDK token validation | ✅ PASS |
+| 6 | Live bot conversation | **Test in Web Chat**: `Check status of ticket 4821` | Bot replied `Ticket #4821: VPN certificate renewal for Finance team`, status `In Progress (Tier-2 Network Ops)`, through Front Door Premium, Private Link, and the hub firewall path | ✅ PASS |
+
+A Direct Line message also returned the same ticket `#4821` reply through Front Door Premium and Private Link.
+
+### December 26, 2026 — network path verification (earlier stub app)
+
+The first deployment used a minimal stub that returned `200` without validating the token. It verified the network path.
 
 | # | Check | Request | Observed | Result |
 |---|---|---|---|---|
@@ -109,7 +214,7 @@ Verified in **BastionTrust-Lab**, resource group `rg-bt-p6-lab`, West US 2, on *
 The `ARRAffinity` cookie returned through Front Door carried the domain of the Web App, confirming the response came from the private Web App over Private Link while public network access was disabled.
 
 > [!NOTE]
-> The lab confirmed the route table and firewall wiring. It did not capture an outbound egress test from inside the app, so this README does not claim a measured egress result. The lab app was a stub and did not validate the Bot Framework bearer token.
+> The lab confirmed the route table and firewall wiring. It did not capture an outbound egress test from inside the app, so this README does not claim a measured egress result. The December 26 app was a stub; the December 27 redeploy replaced it with the real Bot Framework SDK bot, which rejects requests without a valid bearer token with `401`.
 
 ### Deployment notes from the live lab
 
