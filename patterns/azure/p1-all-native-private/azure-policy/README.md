@@ -1,5 +1,7 @@
 # 🧭 Azure Policy for Pattern P1
 
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+
 Guardrails that keep a Pattern P1 deployment (All-Native Azure, Private Origin) in its verified state. Every definition and the initiative default to **Audit**, so you can see compliance before enforcing **Deny**.
 
 ## Definitions

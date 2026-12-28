@@ -40,6 +40,8 @@ A pattern guide should include:
 - A copy-pasteable ARB sign-off checklist using `- [ ]` checkboxes
 - Sources
 
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

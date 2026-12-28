@@ -1,5 +1,7 @@
 # Pattern P6 IT Helpdesk Bot (app-team sample)
 
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+
 This is the real Bot Framework SDK bot deployed in the live Pattern P6 lab (rg-bt-p6-lab, West US 2). It replaces the earlier network stand-in that only returned HTTP 200 on POST /api/messages.
 
 ## What the app team configures

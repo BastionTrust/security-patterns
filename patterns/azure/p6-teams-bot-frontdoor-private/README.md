@@ -9,7 +9,7 @@
 
 # Pattern P6: Microsoft Teams & M365 Copilot Bot, All-Native Azure
 
-**Playlist:** [AI & Bot Security Patterns](https://www.youtube.com/playlist?list=PLFMobo8Bqh48) | **Video:** [Watch Pattern P6 on YouTube](https://youtu.be/c1jmjCQ07L8)
+**Playlist:** [AI & Bot Security Patterns](https://www.youtube.com/playlist?list=PLFMobo8Bqh48) | **Video:** [Watch Pattern P6 on YouTube](https://youtu.be/c1jmjCQ07L8) | **LinkedIn:** [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
 
 A Microsoft Teams, Microsoft 365 Copilot, or Web Chat bot uses two different Azure services. **Azure Bot Service** is Microsoft's managed channel switchboard. It has no custom code. You register the bot there, connect channels such as Microsoft Teams, Microsoft 365 Copilot, and Web Chat, and give it one HTTPS address for the bot, called the messaging endpoint. **Azure App Service** is the web server that runs your bot code. In the live lab, that code is the IT Helpdesk Bot.
 

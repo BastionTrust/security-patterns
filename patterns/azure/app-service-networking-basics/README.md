@@ -15,6 +15,7 @@
 
 - Watch: [Azure Web Apps & Function Apps Security Basics | Every Networking Setting Explained (Ep. 1)](https://youtu.be/e_XXlaKNeoA)
 - Series: Web Applications Exposed to the Internet
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
 - Verified: live 2026 Azure Portal, December 26, 2026, on a Flex Consumption Function App and a Free (F1) Web App, and cross-checked against Microsoft Learn.
 - Status: Live
 

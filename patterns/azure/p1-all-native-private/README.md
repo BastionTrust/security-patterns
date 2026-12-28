@@ -14,6 +14,8 @@
 
 > ▶️ **Watch the episode:** [Azure Web App Private Pattern (P1): Front Door WAF, Private Link & Hub Firewall](https://youtu.be/mKDSJpBrjU0) on the BastionTrust YouTube channel.
 
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+
 Internet traffic enters through **Azure Front Door Premium** with a **web application firewall (WAF)**, reaches the **App Service** origin only over **Private Link**, and the app's outbound traffic leaves through **regional VNet integration** and a spoke route table to a **hub Azure Firewall**. Backend services such as **Key Vault** are reachable only through private endpoints and private DNS. No third-party security products are required.
 
 <p align="center">

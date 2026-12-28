@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://www.youtube.com/@BastionTrust"><img src="https://img.shields.io/badge/YouTube-@BastionTrust-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @BastionTrust"></a>
+  <a href="https://www.linkedin.com/company/bastion-trust/"><img src="https://img.shields.io/badge/LinkedIn-Bastion%20Trust-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn: Bastion Trust"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Cloud-Azure-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Cloud: Azure">
   <img src="https://img.shields.io/badge/Live--Portal-Verified-F59E0B?style=for-the-badge" alt="Live-Portal Verified">
@@ -18,6 +19,7 @@
 Every pattern here is walked through on the live cloud portal, checked against the vendor's primary documentation, and written so a team can drop the checklist straight into a pull request or a Jira ticket.
 
 - YouTube: [@BastionTrust](https://www.youtube.com/@BastionTrust)
+- LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
 - Channel intro: [Welcome to BastionTrust | Practical End-to-End Cloud Security Architecture Patterns](https://youtu.be/nRkjm2dTP3k)
 
 > [!TIP]
