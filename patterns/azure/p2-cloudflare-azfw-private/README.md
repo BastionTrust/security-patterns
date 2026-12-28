@@ -15,11 +15,28 @@ This page is the field-by-field build guide for the verified Pattern P2 live lab
 | Folder or file | What it contains |
 | --- | --- |
 | [\`p2_live_lab_architecture.png\`](p2_live_lab_architecture.png) | Architecture diagram of the live lab |
+| [\`p2_backend_architecture.png\`](p2_backend_architecture.png) | Production backend path design (not deployed in the live lab) |
 | [\`screenshots/\`](screenshots/) | 15 masked Cloudflare dashboard and Azure Portal screenshots |
 | [\`iac/arm/\`](iac/arm/) | Sanitized ARM export of the live lab |
 | [\`iac/bicep/\`](iac/bicep/) | Parameterized Bicep template and parameters |
 | [\`iac/terraform/\`](iac/terraform/) | Parameterized Terraform using the \`azurerm\` provider |
 | [\`iac/policies/\`](iac/policies/) | Azure Policy definitions and the Defender for Cloud CSPM mapping |
+
+## Production backend path (not deployed in the minimal inbound lab)
+
+![Pattern P2 production backend path: App Service outbound Regional VNet Integration, managed identity token from Microsoft Entra ID, Private Endpoints and Private Link to Azure Key Vault and Azure SQL Database, and outbound egress through Azure Firewall Basic](p2_backend_architecture.png)
+
+*Production backend path design. These backend resources were not deployed in the live lab.*
+
+The live lab proves the inbound path only. It has no Regional VNet Integration, no Key Vault, no Azure SQL Database, no backend Private Endpoints, no backend Private DNS zones, and no 0.0.0.0/0 route table. The diagram above shows how the same pattern extends when the app must reach a secret, a database, or an outside API.
+
+- **Direction matters.** A Private Endpoint brings traffic into a service. Regional VNet Integration sends outbound traffic from App Service into a delegated subnet, here `snet-app-integration` (`10.20.5.0/24`), with `vnetRouteAllEnabled: true` so all outbound traffic follows the virtual network routes.
+- **Hop 1, identity.** The app's system-assigned managed identity requests a short-lived OAuth 2.0 access token (a JWT) from Microsoft Entra ID. The app stores no secret or password for Key Vault or SQL.
+- **Hop 2, outbound into the virtual network.** Outbound calls from the app leave through VNet Integration into `snet-app-integration`.
+- **Hop 3, private PaaS access.** The Private DNS zones `privatelink.vaultcore.azure.net` and `privatelink.database.windows.net` resolve Key Vault and SQL to the private IPs of `pe-kv` and `pe-sql` in `snet-private-endpoints`. Traffic crosses Private Link to Key Vault and Azure SQL Database, both with `publicNetworkAccess: Disabled`. Each service authorizes the call with the Entra ID token.
+- **Hop 4, controlled egress.** A user defined route sends `0.0.0.0/0` to the Azure Firewall private IP. Application rules allow only approved FQDNs for HTTPS, matched on the TLS SNI. Threat intelligence on the Basic SKU is alert only.
+- **Blocked paths.** The firewall drops calls to unapproved outbound FQDNs. Direct internet calls to Key Vault or SQL are refused, because public network access is disabled on both.
+- **Governance (design recommendations, not lab results).** Send firewall egress logs and Key Vault and SQL audit logs to Log Analytics. Use Azure Policy to deny public network access on SQL and Key Vault and to require VNet Integration on App Service. Use Defender for Cloud CSPM database and Key Vault posture checks to detect drift.
 
 This guide records the live Pattern P2 lab built on December 28, 2026. Every setting below is the value that was actually deployed or captured in the lab screenshots, unless a line says it is a production recommendation.
 
