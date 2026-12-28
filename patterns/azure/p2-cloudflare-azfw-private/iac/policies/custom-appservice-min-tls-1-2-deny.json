@@ -1,0 +1,38 @@
+{
+  "name": "p2-appservice-min-tls-12-deny",
+  "displayName": "P2 lab: App Service minimum TLS 1.2",
+  "description": "Deny App Service web config when minimum TLS version is below 1.2. Custom because the built-in latest TLS policy supports only AuditIfNotExists.",
+  "policyType": "Custom",
+  "mode": "Indexed",
+  "parameters": null,
+  "policyRule": {
+    "if": {
+      "allOf": [
+        {
+          "equals": "Microsoft.Web/sites/config",
+          "field": "type"
+        },
+        {
+          "equals": "web",
+          "field": "name"
+        },
+        {
+          "anyOf": [
+            {
+              "exists": "false",
+              "field": "Microsoft.Web/sites/config/minTlsVersion"
+            },
+            {
+              "field": "Microsoft.Web/sites/config/minTlsVersion",
+              "less": "1.2"
+            }
+          ]
+        }
+      ]
+    },
+    "then": {
+      "effect": "deny"
+    }
+  },
+  "metadata": {}
+}

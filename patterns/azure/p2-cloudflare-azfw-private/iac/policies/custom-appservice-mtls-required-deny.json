@@ -1,0 +1,38 @@
+{
+  "name": "p2-appservice-mtls-required-deny",
+  "displayName": "P2 lab: App Service require client certificates Required",
+  "description": "Deny App Service apps when client certificates are disabled or clientCertMode is not Required. Custom because the built-in client certificate policy supports only Audit and checks clientCertEnabled only.",
+  "policyType": "Custom",
+  "mode": "Indexed",
+  "parameters": null,
+  "policyRule": {
+    "if": {
+      "allOf": [
+        {
+          "equals": "Microsoft.Web/sites",
+          "field": "type"
+        },
+        {
+          "field": "kind",
+          "notContains": "functionapp"
+        },
+        {
+          "anyOf": [
+            {
+              "field": "Microsoft.Web/sites/clientCertEnabled",
+              "notEquals": "true"
+            },
+            {
+              "field": "Microsoft.Web/sites/clientCertMode",
+              "notEquals": "Required"
+            }
+          ]
+        }
+      ]
+    },
+    "then": {
+      "effect": "deny"
+    }
+  },
+  "metadata": {}
+}

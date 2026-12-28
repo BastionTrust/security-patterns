@@ -1,0 +1,50 @@
+{
+  "name": "f0e6e85b-9b9f-4a4b-b67b-f730d42f1b0b",
+  "displayName": "App Service apps should use the latest TLS version",
+  "description": "Periodically, newer versions are released for TLS either due to security flaws, include additional functionality, and enhance speed. Upgrade to the latest TLS version for App Service apps to take advantage of security fixes, if any, and/or new functionalities of the latest version.",
+  "policyType": "BuiltIn",
+  "mode": "Indexed",
+  "parameters": {
+    "effect": {
+      "allowedValues": [
+        "AuditIfNotExists",
+        "Disabled"
+      ],
+      "defaultValue": "AuditIfNotExists",
+      "metadata": {
+        "description": "Enable or disable the execution of the policy",
+        "displayName": "Effect"
+      },
+      "type": "String"
+    }
+  },
+  "policyRule": {
+    "if": {
+      "allOf": [
+        {
+          "equals": "Microsoft.Web/sites",
+          "field": "type"
+        },
+        {
+          "field": "kind",
+          "notContains": "functionapp"
+        }
+      ]
+    },
+    "then": {
+      "details": {
+        "existenceCondition": {
+          "field": "Microsoft.Web/sites/config/minTlsVersion",
+          "greaterOrEquals": "1.2"
+        },
+        "name": "web",
+        "type": "Microsoft.Web/sites/config"
+      },
+      "effect": "[parameters('effect')]"
+    }
+  },
+  "metadata": {
+    "category": "App Service",
+    "version": "2.2.0"
+  }
+}

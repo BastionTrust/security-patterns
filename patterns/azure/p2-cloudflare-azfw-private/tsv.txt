@@ -1,0 +1,113 @@
+Pattern P2 live lab architecture
+
+Cloudflare Free edge, Azure Firewall Basic DNAT, Private Link origin, and origin mTLS
+
+ZONE 1 Internet/ Edge ZONE 2 Azure perimeter
+
+vnetbt-p2-lab 10.20.0.0/16
+
+Cloudflare Free Edge @ Azure Firewall Basic
+
+afw-bt-p2-lab
+Host: p2lab.bastiontrust.com
+
+mpe| Custom WAF block rule
+
+. Public IP 20.84.54.238
+Client browser
+
+HTTPS request Per-hostname AOP (mTLS)
+p2lab bastiontrust.com
+
+Full (strict) TLS to origin
+Policy afwp-bt-p2-lab
+
+IP Group ipg-cloudflare-ipv4
+
+Client cert SHA-256
+15 Cloudflare IPv4 prefixes
+
+FB6C71E5...2A8218
+DNAT TCP 443 -> 10.20.3.4:443
+Source limited to Cloudflare IP group
+Layer 4 DNAT, no TLS termination
+
+Inbound DNAT also SNATs the source
+
+BastionTrust
+
+ZONE 3 Private origin
+
+tT Private Endpoint
+Le pe-app-bt-p2-lab
+
+IP 10.20.3.4
+
+Azure App Service
+app-bt-p2-lab-mvzv.
+
+Linux B1, Python 3.12
+
+snet private-endpoints publicNetworkAccess: Disabled
+10.20.3.0/24 clientCertMode: Required
+a Private Link to App Service hetpsOnly: true
+minTisVersion: 1.2
+
+Origin CA SNI TLS
+
+‘Thumbprint 69F7BC...84BB05
+
+App checks CA chain and
+
+@ Private DNS Zone
+
+privatelink.azurewebsites.net
+Linked to vnet-bt-p2-lab
+
+pinned SHA-256 FB6C71.
+
+Test 2 Direct firewall IP bypass
+
+Test 3 Direct azurewebsites.net hostname
+
+Test 4 WAF block, HTTP 403,
+|__waftest and union%20select
+Test 1 Happy path
+
+Client > Cloudflare -> Firewall DNAT
+-> Private Endpoint -> App Service
+
+HTTP 200, mTLS certificate verified
+
+SHA.256 FB6C71E5E8AD89664BE3100DD9139F13
+D8ED2C4D77D2E1114BD011 2DEF2A8218
+
+Governance and monitoring
+
+Log Analytics
+Ait) law-bt-p2-lab
+
+an Firewall allLogs and App Service HTTP, console, and app logs
+
+Non-Cloudflare source to 20.84.54.238
+Timeout / dropped by Azure Firewall
+DNAT allows only ipg-cloudtiare-ipv4
+Logged as Action: Deny
+
+HTTP 403 Ip Forbidden, public network access disabled
+
+Test 5 In-VNet to 10.20.3.4
+
+No client cert: HTTP 403. Untrusted cert: HTTP 403,
+
+Trusted cert from inside the VNet: HTTP 200.
+
+ZN Azure Policy Preventive
+@ le 4 Deny assignments on rg-bt-p2-lab
+e
+HTTPS only, TLS 1.2, public access disabled, mTLS Required
+
+Defender for Cloud CSPM
+Foundational CSPM pricing tier: Standard
+
+Detective recommendations for HTTPS, TLS, client certs, diagnostics
