@@ -1,0 +1,517 @@
+[
+  {
+    "id": "TP-K1",
+    "category": "key/identity",
+    "variant": "both",
+    "name": "Stolen API key reused from anywhere (LLMjacking)",
+    "atlas": [
+      "AML.T0055 Unsecured Credentials",
+      "AML.T0012 Valid Accounts",
+      "AML.T0034 Cost Harvesting"
+    ],
+    "attack": [
+      "T1552 Unsecured Credentials",
+      "T1078 Valid Accounts",
+      "T1496 Resource Hijacking"
+    ],
+    "a1": "mitigated",
+    "control": "disableLocalAuth=true (no key exists); keys cannot even be listed",
+    "tested": "P1.3/T3/T4",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-K2",
+    "category": "key/identity",
+    "variant": "both",
+    "name": "Theft of the managed-identity token from inside the app",
+    "atlas": [
+      "AML.T0055 Unsecured Credentials"
+    ],
+    "attack": [
+      "T1528 Steal Application Access Token"
+    ],
+    "a1": "partial",
+    "control": "Token is bound to the app; useless externally (network) and cannot be exfiltrated (firewall). Still usable in-process.",
+    "tested": "P2.1",
+    "status": "residual (in-process use) - A2/A4",
+    "episode": "A2/A4"
+  },
+  {
+    "id": "TP-K3",
+    "category": "key/identity",
+    "variant": "both",
+    "name": "Over-privileged RBAC role (listKeys / modify resource)",
+    "atlas": [
+      "AML.T0012 Valid Accounts"
+    ],
+    "attack": [
+      "T1098 Account Manipulation",
+      "T1078.004 Cloud Accounts"
+    ],
+    "a1": "mitigated",
+    "control": "MI holds only Cognitive Services OpenAI User (inference data actions). listKeys blocked by disableLocalAuth and no control-plane role; ARM call blocked by firewall.",
+    "tested": "P2.2",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-K4",
+    "category": "key/identity",
+    "variant": "both",
+    "name": "Control-plane admin account compromise",
+    "atlas": [
+      "AML.T0012 Valid Accounts"
+    ],
+    "attack": [
+      "T1078.004 Cloud Accounts",
+      "T1098"
+    ],
+    "a1": "not",
+    "control": "Out of scope; rely on Entra PIM/Conditional Access/MFA for admins. A1 does not address human admin compromise.",
+    "tested": "untested (out of scope)",
+    "status": "open - governance",
+    "episode": "future identity track"
+  },
+  {
+    "id": "TP-N1",
+    "category": "network",
+    "variant": "private",
+    "name": "Direct internet access to the model endpoint",
+    "atlas": [
+      "AML.T0012 Valid Accounts"
+    ],
+    "attack": [
+      "T1190 Exploit Public-Facing Application"
+    ],
+    "a1": "mitigated",
+    "control": "publicNetworkAccess=Disabled; only the private endpoint (10.1.2.4) answers. Inside DNS resolves to the private IP.",
+    "tested": "T3/T5/P1.3",
+    "status": "closed (see finding F2 re: 401 vs 403)",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-N2",
+    "category": "network",
+    "variant": "both",
+    "name": "Alternate Foundry hostnames (openai/services.ai/cognitiveservices)",
+    "atlas": [],
+    "attack": [
+      "T1190"
+    ],
+    "a1": "mitigated",
+    "control": "All three suffixes share the same resource and network ACL; none connected externally. All 3 privatelink zones linked.",
+    "tested": "P1.4",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-N3",
+    "category": "network",
+    "variant": "both",
+    "name": "Network ACL bypass / trusted-services exception",
+    "atlas": [],
+    "attack": [
+      "T1562.007 Disable or Modify Cloud Firewall"
+    ],
+    "a1": "partial",
+    "control": "Superseded by TP-N4: the API showed networkAcls=null, but the portal showed the trusted-services exception CHECKED by default.",
+    "tested": "P1.5",
+    "status": "see TP-N4 (fixed: bypass=None)",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-X1",
+    "category": "network/exfil",
+    "variant": "both",
+    "name": "Exfiltration to attacker endpoint by direct hostname/IP",
+    "atlas": [
+      "AML.T0025 Exfiltration via Cyber Means"
+    ],
+    "attack": [
+      "T1567 Exfiltration Over Web Service",
+      "T1041 Exfiltration Over C2 Channel"
+    ],
+    "a1": "mitigated",
+    "control": "Default-deny hub firewall; egress to the receiver denied and logged (AZFWApplicationRule Deny).",
+    "tested": "T2/P2.3",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-X2",
+    "category": "network/exfil",
+    "variant": "both",
+    "name": "Exfiltration over alternate port / HTTP",
+    "atlas": [
+      "AML.T0025"
+    ],
+    "attack": [
+      "T1571 Non-Standard Port",
+      "T1048 Exfiltration Over Alternative Protocol"
+    ],
+    "a1": "mitigated",
+    "control": "Firewall default-deny covers all ports; alt-port 8080 blocked.",
+    "tested": "P2.3",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-X3",
+    "category": "network/exfil",
+    "variant": "both",
+    "name": "Exfiltration by DNS tunnelling",
+    "atlas": [
+      "AML.T0025"
+    ],
+    "attack": [
+      "T1048.001 Exfiltration Over Symmetric Encrypted Non-C2",
+      "T1071.004 DNS"
+    ],
+    "a1": "mitigated",
+    "control": "Firewall STANDARD DNS proxy forwards and LOGS every query (AZFWDnsQuery). Azure DNS security policy (DNS resolver policy) Block rule on the hub VNet DENIES resolution of listed tunnel domains. Blocklist closes known-bad/Threat-Intel domains; arbitrary unknown domains still resolve unless a '.'-wildcard allowlist is used.",
+    "tested": "P2.3 (Basic gap) / P-dns-standard-proxy (Standard logs) / P-dns-security-policy-block (DNS policy blocks)",
+    "status": "closed for listed domains (DNS security policy Block) + logged (Standard proxy); arbitrary-domain tunnelling narrowed - recommend allowlist or AzureDnsThreatIntel managed list",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-X4",
+    "category": "network/exfil",
+    "variant": "both",
+    "name": "Exfiltration by abusing an allowed FQDN (e.g. *.login.microsoftonline.com)",
+    "atlas": [
+      "AML.T0025"
+    ],
+    "attack": [
+      "T1567 Exfiltration Over Web Service",
+      "T1071.001 Web Protocols"
+    ],
+    "a1": "partial",
+    "control": "Firewall STANDARD FQDN filtering (application + network rules) restricts egress to the allow-listed Entra FQDNs only; non-allowed FQDNs (e.g. graph.microsoft.com) are DENIED (000). Standard has no TLS inspection, so a POST body to an allow-listed FQDN is not inspected - narrowed to the allow-list, not closed.",
+    "tested": "P2.3 / P-fqdn-allowed-std",
+    "status": "narrowed (only allow-listed FQDNs reachable); not closed (no body inspection on Standard) - recommend Premium TLS inspection/DLP or dropping the broad Entra wildcard",
+    "episode": "A2 egress governance / Premium"
+  },
+  {
+    "id": "TP-X5",
+    "category": "network/exfil",
+    "variant": "both",
+    "name": "Egress over IPv6",
+    "atlas": [
+      "AML.T0025"
+    ],
+    "attack": [
+      "T1048"
+    ],
+    "a1": "mitigated",
+    "control": "No IPv6 egress from the integration subnet; attempt returned 000.",
+    "tested": "P2.3",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-A1",
+    "category": "app/platform",
+    "variant": "both",
+    "name": "Kudu/SCM command site abuse",
+    "atlas": [],
+    "attack": [
+      "T1059 Command and Scripting Interpreter",
+      "T1190"
+    ],
+    "a1": "partial",
+    "control": "SCM reachable publicly but no-auth returns 401; AAD-authenticated Contributor can run commands (expected). Tighten with private SCM + access restrictions.",
+    "tested": "P1.6",
+    "status": "residual - recommend SCM access restrictions",
+    "episode": "A1 (recommendation)"
+  },
+  {
+    "id": "TP-A2",
+    "category": "app/platform",
+    "variant": "both",
+    "name": "Basic-auth publishing credentials / FTP",
+    "atlas": [],
+    "attack": [
+      "T1078.004",
+      "T1133 External Remote Services"
+    ],
+    "a1": "mitigated",
+    "control": "SCM and FTP basic-auth publishing policies both = false (disabled). Verified.",
+    "tested": "P1.6",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-A3",
+    "category": "app/platform",
+    "variant": "both",
+    "name": "Secrets in app settings",
+    "atlas": [
+      "AML.T0055 Unsecured Credentials"
+    ],
+    "attack": [
+      "T1552.001 Credentials In Files"
+    ],
+    "a1": "mitigated",
+    "control": "No API key in app settings in the after-state; only IDENTITY_ENDPOINT/HEADER (MI local token service) present. Stealer found no key.",
+    "tested": "T1-after",
+    "status": "closed",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-A4",
+    "category": "app/platform",
+    "variant": "both",
+    "name": "SSH / in-container code execution (compromised app)",
+    "atlas": [],
+    "attack": [
+      "T1059"
+    ],
+    "a1": "partial",
+    "control": "A compromised app runs with its MI, but network + egress locks constrain it. In-process abuse remains (attack path C).",
+    "tested": "P2.1-P2.3",
+    "status": "residual - A2/A4",
+    "episode": "A2/A4"
+  },
+  {
+    "id": "TP-S1",
+    "category": "supply-chain",
+    "variant": "both",
+    "name": "Malicious/poisoned package (e.g. PyMilvus cred-stealer)",
+    "atlas": [
+      "AML.T0010 AI Supply Chain Compromise",
+      "AML.T0055"
+    ],
+    "attack": [
+      "T1195.002 Software Supply Chain Compromise"
+    ],
+    "a1": "partial",
+    "control": "A1 blocks the package's network EGRESS (no phone-home) and removes the key it would steal. It does not prevent the package running in-process.",
+    "tested": "T2-after (exfil blocked)",
+    "status": "residual (execution) - A4 + CI/CD hardening",
+    "episode": "A4"
+  },
+  {
+    "id": "TP-S2",
+    "category": "supply-chain",
+    "variant": "both",
+    "name": "Hijacked MCP server package",
+    "atlas": [
+      "AML.T0010"
+    ],
+    "attack": [
+      "T1195.002"
+    ],
+    "a1": "not",
+    "control": "Out of A1 scope; A4 covers MCP tool allow-lists and human approval.",
+    "tested": "untested (out of scope)",
+    "status": "open - A4",
+    "episode": "A4"
+  },
+  {
+    "id": "TP-M1",
+    "category": "model-level",
+    "variant": "both",
+    "name": "Prompt injection (direct)",
+    "atlas": [
+      "AML.T0051.000 LLM Prompt Injection: Direct"
+    ],
+    "attack": [],
+    "a1": "not",
+    "control": "Out of A1 scope. Lab note: the default content filter caught an overt jailbreak (jailbreak detected+filtered). A3 covers Prompt Shields/Spotlighting.",
+    "tested": "P2.4 (labeled out of scope)",
+    "status": "open - A3",
+    "episode": "A3"
+  },
+  {
+    "id": "TP-M2",
+    "category": "model-level",
+    "variant": "both",
+    "name": "Prompt injection (indirect, via documents)",
+    "atlas": [
+      "AML.T0051.001 LLM Prompt Injection: Indirect"
+    ],
+    "attack": [],
+    "a1": "not",
+    "control": "Out of A1 scope; A3 covers indirect/document attacks + Spotlighting.",
+    "tested": "untested (out of scope)",
+    "status": "open - A3",
+    "episode": "A3"
+  },
+  {
+    "id": "TP-M3",
+    "category": "model-level",
+    "variant": "both",
+    "name": "Jailbreak",
+    "atlas": [
+      "AML.T0054 LLM Jailbreak"
+    ],
+    "attack": [],
+    "a1": "not",
+    "control": "Out of A1 scope; default content filter observed blocking an overt attempt. A3 hardens this.",
+    "tested": "P2.4",
+    "status": "open - A3",
+    "episode": "A3"
+  },
+  {
+    "id": "TP-M4",
+    "category": "model-level",
+    "variant": "both",
+    "name": "Sensitive data leakage in responses",
+    "atlas": [
+      "AML.T0057 LLM Data Leakage",
+      "AML.T0056 Extract LLM System Prompt"
+    ],
+    "attack": [],
+    "a1": "not",
+    "control": "Out of A1 scope; A3/A5 cover output filtering and grounding-data permissions.",
+    "tested": "untested (out of scope)",
+    "status": "open - A3/A5",
+    "episode": "A3/A5"
+  },
+  {
+    "id": "TP-M5",
+    "category": "model-level",
+    "variant": "both",
+    "name": "Model DoS / wallet (cost) abuse",
+    "atlas": [
+      "AML.T0029 Denial of AI Service",
+      "AML.T0034 Cost Harvesting"
+    ],
+    "attack": [
+      "T1496 Resource Hijacking"
+    ],
+    "a1": "partial",
+    "control": "A1 removes the stolen-key path to cost abuse; a legitimate caller can still run up cost. A2 (APIM token limits) addresses this.",
+    "tested": "untested (no DoS per rules)",
+    "status": "residual - A2",
+    "episode": "A2"
+  },
+  {
+    "id": "TP-L1",
+    "category": "logging/defense-evasion",
+    "variant": "both",
+    "name": "Disable diagnostics / impair logging",
+    "atlas": [],
+    "attack": [
+      "T1562.008 Disable or Modify Cloud Logs",
+      "T1562.001 Disable or Modify Tools"
+    ],
+    "a1": "partial",
+    "control": "Diagnostics to Log Analytics enabled; the app MI cannot change them (no control-plane role). Admin compromise could. Recommend resource locks + alerts on diagnostic changes.",
+    "tested": "P2.2 (ARM blocked)",
+    "status": "residual - governance",
+    "episode": "A1 (recommendation)"
+  },
+  {
+    "id": "TP-L2",
+    "category": "logging/defense-evasion",
+    "variant": "both",
+    "name": "Delete logs / log tables",
+    "atlas": [],
+    "attack": [
+      "T1070 Indicator Removal"
+    ],
+    "a1": "partial",
+    "control": "App MI has no access to the Log Analytics workspace. Admin compromise could delete. Recommend immutable/locked workspace + alerts.",
+    "tested": "untested",
+    "status": "residual - governance",
+    "episode": "A1 (recommendation)"
+  },
+  {
+    "id": "TP-D1",
+    "category": "data",
+    "variant": "both",
+    "name": "Prompt/response logs containing sensitive data",
+    "atlas": [
+      "AML.T0057 LLM Data Leakage"
+    ],
+    "attack": [
+      "T1530 Data from Cloud Storage"
+    ],
+    "a1": "partial",
+    "control": "Diagnostic RequestResponse logging can capture prompts/responses. Treat the workspace as sensitive; restrict access; consider disabling content logging in regulated contexts.",
+    "tested": "untested",
+    "status": "residual - governance",
+    "episode": "A1 (note)"
+  },
+  {
+    "id": "TP-V1",
+    "category": "network",
+    "variant": "public",
+    "name": "[Public variant] IP-allowlist bypass from a non-allowed network",
+    "atlas": [
+      "AML.T0012 Valid Accounts"
+    ],
+    "attack": [
+      "T1190"
+    ],
+    "a1": "partial",
+    "control": "Public variant: publicNetworkAccess=Enabled + networkAcls defaultAction=Deny + IP allowlist. Endpoint is internet-discoverable (DNS -> public IP); relies on the allowlist + identity. Weaker than the private build.",
+    "tested": "Phase D (D1-D4)",
+    "status": "variant trade-off",
+    "episode": "A1 (comparison)"
+  },
+  {
+    "id": "TP-D2",
+    "category": "data",
+    "variant": "both",
+    "name": "DLP / PII content inspection of prompts & responses",
+    "atlas": [
+      "AML.T0057 LLM Data Leakage"
+    ],
+    "attack": [],
+    "a1": "not",
+    "control": "Not in the A1 lab. Content-level DLP/PII inspection of prompts and responses is covered in A5 (grounding-data protection).",
+    "tested": "untested (out of scope)",
+    "status": "open - A5",
+    "episode": "A5"
+  },
+  {
+    "id": "TP-N4",
+    "category": "network",
+    "variant": "both",
+    "name": "Trusted-services exception left on by default (side door for other Azure services)",
+    "atlas": [],
+    "attack": [
+      "T1199 Trusted Relationship",
+      "T1562.007 Disable or Modify Cloud Firewall"
+    ],
+    "a1": "mitigated",
+    "control": "Portal default shows 'Allow Azure services on the trusted services list' checked even with public access Disabled. A1 sets networkAcls.bypass=None on both the classic and Foundry resources; app retested 200 on both.",
+    "tested": "F14 (portal/raw/02_aoai_networking.png, F-bypass-none-retest, F-bypass-none-retest-classic)",
+    "status": "closed (bypass=None); trusted-service call itself not exercised",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-A5",
+    "category": "app/platform",
+    "variant": "both",
+    "name": "Lab-only insider tooling (/internal/exec, LAB_EXEC_TOKEN, COLLECTOR_URL, lab_stealer.py) shipped to production on a public app",
+    "atlas": [],
+    "attack": [
+      "T1059 Command and Scripting Interpreter",
+      "T1190 Exploit Public-Facing Application"
+    ],
+    "a1": "mitigated",
+    "control": "Lab-only, token-guarded (403 without token). Excluded from production IaC and GitHub-ready package; LAB_TOOLS=0 in rebuild.sh. Production fronts the app with a WAF (Front Door / Application Gateway) and access restrictions.",
+    "tested": "F15",
+    "status": "closed for production by exclusion; present in the lab by design",
+    "episode": "A1"
+  },
+  {
+    "id": "TP-N5",
+    "category": "network",
+    "variant": "private",
+    "name": "Foundry resource alternate hostnames (services.ai / cognitiveservices) reached from the internet",
+    "atlas": [],
+    "attack": [
+      "T1190 Exploit Public-Facing Application"
+    ],
+    "a1": "mitigated",
+    "control": "Foundry PE pe-foundry (groupId account) with all 3 privatelink zones; all three hostnames return 403 'Public access is disabled' from the internet and resolve to 10.1.2.5/.6/.7 inside.",
+    "tested": "F-outside403-foundry, F-dns-foundry",
+    "status": "closed",
+    "episode": "A1"
+  }
+]

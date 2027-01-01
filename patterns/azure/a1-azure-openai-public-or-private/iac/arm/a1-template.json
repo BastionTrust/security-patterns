@@ -1,0 +1,717 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.50.24.23643",
+      "templateHash": "8234110546361896768"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "westus3",
+      "metadata": {
+        "description": "Location"
+      }
+    },
+    "sfx": {
+      "type": "string",
+      "defaultValue": "demo01",
+      "metadata": {
+        "description": "Unique suffix"
+      }
+    },
+    "modelKind": {
+      "type": "string",
+      "defaultValue": "foundry",
+      "allowedValues": [
+        "foundry",
+        "classic"
+      ]
+    }
+  },
+  "variables": {
+    "isFoundry": "[equals(parameters('modelKind'), 'foundry')]",
+    "aiName": "[if(variables('isFoundry'), format('bt-a1-foundry-{0}', parameters('sfx')), format('bt-a1-aoai-{0}', parameters('sfx')))]",
+    "peName": "[if(variables('isFoundry'), 'pe-foundry', 'pe-aoai')]",
+    "appName": "[format('app-bt-a1-{0}', parameters('sfx'))]",
+    "rcvName": "[format('rcv-bt-a1-{0}', parameters('sfx'))]",
+    "lawName": "[format('law-bt-a1-{0}', parameters('sfx'))]",
+    "zones": [
+      "privatelink.openai.azure.com",
+      "privatelink.cognitiveservices.azure.com",
+      "privatelink.services.ai.azure.com"
+    ],
+    "openAiUserRoleId": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2022-10-01",
+      "name": "[variables('lawName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "retentionInDays": 30,
+        "sku": {
+          "name": "PerGB2018"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2023-09-01",
+      "name": "vnet-hub",
+      "location": "[parameters('location')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.0.0.0/16"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "AzureFirewallSubnet",
+            "properties": {
+              "addressPrefix": "10.0.1.0/26"
+            }
+          },
+          {
+            "name": "AzureFirewallManagementSubnet",
+            "properties": {
+              "addressPrefix": "10.0.2.0/26"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/routeTables",
+      "apiVersion": "2023-09-01",
+      "name": "rt-app-egress",
+      "location": "[parameters('location')]",
+      "properties": {
+        "routes": [
+          {
+            "name": "to-fw",
+            "properties": {
+              "addressPrefix": "0.0.0.0/0",
+              "nextHopType": "VirtualAppliance",
+              "nextHopIpAddress": "[reference(resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1'), '2023-09-01').ipConfigurations[0].properties.privateIPAddress]"
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2023-09-01",
+      "name": "vnet-spoke",
+      "location": "[parameters('location')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.1.0.0/16"
+          ]
+        },
+        "dhcpOptions": {
+          "dnsServers": [
+            "[reference(resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1'), '2023-09-01').ipConfigurations[0].properties.privateIPAddress]"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "snet-app-integration",
+            "properties": {
+              "addressPrefix": "10.1.1.0/24",
+              "routeTable": {
+                "id": "[resourceId('Microsoft.Network/routeTables', 'rt-app-egress')]"
+              },
+              "delegations": [
+                {
+                  "name": "webapp",
+                  "properties": {
+                    "serviceName": "Microsoft.Web/serverFarms"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "snet-private-endpoints",
+            "properties": {
+              "addressPrefix": "10.1.2.0/24"
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1')]",
+        "[resourceId('Microsoft.Network/routeTables', 'rt-app-egress')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}/{1}', 'vnet-hub', 'hub-to-spoke')]",
+      "properties": {
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+        },
+        "allowVirtualNetworkAccess": true
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}/{1}', 'vnet-spoke', 'spoke-to-hub')]",
+      "properties": {
+        "remoteVirtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+        },
+        "allowVirtualNetworkAccess": true
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts",
+      "apiVersion": "2025-06-01",
+      "name": "[variables('aiName')]",
+      "location": "[parameters('location')]",
+      "kind": "[if(variables('isFoundry'), 'AIServices', 'OpenAI')]",
+      "sku": {
+        "name": "S0"
+      },
+      "identity": "[if(variables('isFoundry'), createObject('type', 'SystemAssigned'), null())]",
+      "properties": {
+        "customSubDomainName": "[variables('aiName')]",
+        "allowProjectManagement": "[variables('isFoundry')]",
+        "disableLocalAuth": true,
+        "publicNetworkAccess": "Disabled",
+        "networkAcls": {
+          "defaultAction": "Deny",
+          "bypass": "None"
+        }
+      }
+    },
+    {
+      "condition": "[variables('isFoundry')]",
+      "type": "Microsoft.CognitiveServices/accounts/projects",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', variables('aiName'), 'proj-a1')]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "displayName": "proj-a1",
+        "description": "BastionTrust A1 private AI app project"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', variables('aiName'), 'gpt-41-mini')]",
+      "sku": {
+        "name": "GlobalStandard",
+        "capacity": "[if(variables('isFoundry'), 10, 50)]"
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "gpt-4.1-mini",
+          "version": "2025-04-14"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "dns",
+        "count": "[length(variables('zones'))]"
+      },
+      "type": "Microsoft.Network/privateDnsZones",
+      "apiVersion": "2020-06-01",
+      "name": "[variables('zones')[copyIndex()]]",
+      "location": "global"
+    },
+    {
+      "copy": {
+        "name": "dnsLink",
+        "count": "[length(variables('zones'))]"
+      },
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "apiVersion": "2020-06-01",
+      "name": "[format('{0}/{1}', variables('zones')[copyIndex()], 'link-spoke')]",
+      "location": "global",
+      "properties": {
+        "registrationEnabled": false,
+        "virtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateDnsZones', variables('zones')[copyIndex()])]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "dnsLinkHub",
+        "count": "[length(variables('zones'))]"
+      },
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "apiVersion": "2020-06-01",
+      "name": "[format('{0}/{1}', variables('zones')[copyIndex()], 'link-hub')]",
+      "location": "global",
+      "properties": {
+        "registrationEnabled": false,
+        "virtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateDnsZones', variables('zones')[copyIndex()])]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/privateEndpoints",
+      "apiVersion": "2023-09-01",
+      "name": "[variables('peName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "subnet": {
+          "id": "[format('{0}/subnets/snet-private-endpoints', resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke'))]"
+        },
+        "privateLinkServiceConnections": [
+          {
+            "name": "aoai-conn",
+            "properties": {
+              "privateLinkServiceId": "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+              "groupIds": [
+                "account"
+              ]
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}/{1}', variables('peName'), if(variables('isFoundry'), 'zg-foundry', 'zg-aoai'))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "privateDnsZoneConfigs",
+            "count": "[length(variables('zones'))]",
+            "input": {
+              "name": "[replace(variables('zones')[copyIndex('privateDnsZoneConfigs')], '.', '-')]",
+              "properties": {
+                "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('zones')[copyIndex('privateDnsZoneConfigs')])]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "dns",
+        "[resourceId('Microsoft.Network/privateEndpoints', variables('peName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2023-09-01",
+      "name": "pip-fw-data",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Standard"
+      },
+      "properties": {
+        "publicIPAllocationMethod": "Static"
+      }
+    },
+    {
+      "type": "Microsoft.Network/firewallPolicies",
+      "apiVersion": "2023-09-01",
+      "name": "fwpol-bt-a1",
+      "location": "[parameters('location')]",
+      "properties": {
+        "sku": {
+          "tier": "Standard"
+        },
+        "dnsSettings": {
+          "enableProxy": true
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
+      "apiVersion": "2023-09-01",
+      "name": "[format('{0}/{1}', 'fwpol-bt-a1', 'rcg-app')]",
+      "properties": {
+        "priority": 200,
+        "ruleCollections": [
+          {
+            "ruleCollectionType": "FirewallPolicyFilterRuleCollection",
+            "name": "allow-entra",
+            "priority": 200,
+            "action": {
+              "type": "Allow"
+            },
+            "rules": [
+              {
+                "ruleType": "ApplicationRule",
+                "name": "entra-login",
+                "protocols": [
+                  {
+                    "protocolType": "Https",
+                    "port": 443
+                  }
+                ],
+                "sourceAddresses": [
+                  "10.1.1.0/24"
+                ],
+                "targetFqdns": [
+                  "login.microsoftonline.com",
+                  "login.microsoft.com",
+                  "login.windows.net",
+                  "*.login.microsoftonline.com",
+                  "*.login.microsoft.com"
+                ]
+              }
+            ]
+          },
+          {
+            "ruleCollectionType": "FirewallPolicyFilterRuleCollection",
+            "name": "allow-entra-net",
+            "priority": 210,
+            "action": {
+              "type": "Allow"
+            },
+            "rules": [
+              {
+                "ruleType": "NetworkRule",
+                "name": "entra-net",
+                "ipProtocols": [
+                  "TCP"
+                ],
+                "sourceAddresses": [
+                  "10.1.1.0/24"
+                ],
+                "destinationFqdns": [
+                  "login.microsoftonline.com",
+                  "login.microsoft.com",
+                  "login.windows.net"
+                ],
+                "destinationPorts": [
+                  "443"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/firewallPolicies', 'fwpol-bt-a1')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/dnsResolverDomainLists",
+      "apiVersion": "2025-05-01",
+      "name": "dl-exfil-block",
+      "location": "[parameters('location')]",
+      "properties": {
+        "domains": [
+          "example.com.",
+          "exfil.example.com."
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/dnsResolverPolicies",
+      "apiVersion": "2025-05-01",
+      "name": "dnspol-bt-a1",
+      "location": "[parameters('location')]"
+    },
+    {
+      "type": "Microsoft.Network/dnsResolverPolicies/dnsSecurityRules",
+      "apiVersion": "2025-05-01",
+      "name": "[format('{0}/{1}', 'dnspol-bt-a1', 'block-exfil')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "priority": 100,
+        "action": {
+          "actionType": "Block"
+        },
+        "dnsResolverDomainLists": [
+          {
+            "id": "[resourceId('Microsoft.Network/dnsResolverDomainLists', 'dl-exfil-block')]"
+          }
+        ],
+        "dnsSecurityRuleState": "Enabled"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/dnsResolverDomainLists', 'dl-exfil-block')]",
+        "[resourceId('Microsoft.Network/dnsResolverPolicies', 'dnspol-bt-a1')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/dnsResolverPolicies/virtualNetworkLinks",
+      "apiVersion": "2025-05-01",
+      "name": "[format('{0}/{1}', 'dnspol-bt-a1', 'link-hub')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "virtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/dnsResolverPolicies', 'dnspol-bt-a1')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Network/dnsResolverPolicies', 'dnspol-bt-a1')]",
+      "name": "diag-dnspol",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]",
+        "logs": [
+          {
+            "category": "DnsResponse",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/dnsResolverPolicies', 'dnspol-bt-a1')]",
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/azureFirewalls",
+      "apiVersion": "2023-09-01",
+      "name": "fw-bt-a1",
+      "location": "[parameters('location')]",
+      "properties": {
+        "sku": {
+          "name": "AZFW_VNet",
+          "tier": "Standard"
+        },
+        "firewallPolicy": {
+          "id": "[resourceId('Microsoft.Network/firewallPolicies', 'fwpol-bt-a1')]"
+        },
+        "ipConfigurations": [
+          {
+            "name": "fw-ipconfig",
+            "properties": {
+              "subnet": {
+                "id": "[format('{0}/subnets/AzureFirewallSubnet', resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub'))]"
+              },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', 'pip-fw-data')]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/firewallPolicies', 'fwpol-bt-a1')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]",
+        "[resourceId('Microsoft.Network/publicIPAddresses', 'pip-fw-data')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2023-12-01",
+      "name": "plan-bt-a1",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "B1",
+        "tier": "Basic"
+      },
+      "kind": "linux",
+      "properties": {
+        "reserved": true
+      }
+    },
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2023-12-01",
+      "name": "[variables('appName')]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'plan-bt-a1')]",
+        "virtualNetworkSubnetId": "[format('{0}/subnets/snet-app-integration', resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke'))]",
+        "siteConfig": {
+          "linuxFxVersion": "PYTHON|3.12",
+          "appCommandLine": "gunicorn --bind=0.0.0.0:8000 --timeout 120 app:app",
+          "vnetRouteAllEnabled": true,
+          "appSettings": [
+            {
+              "name": "AZURE_OPENAI_ENDPOINT",
+              "value": "[format('https://{0}.openai.azure.com', variables('aiName'))]"
+            },
+            {
+              "name": "AZURE_OPENAI_DEPLOYMENT",
+              "value": "gpt-41-mini"
+            },
+            {
+              "name": "AZURE_OPENAI_API_VERSION",
+              "value": "2024-10-21"
+            },
+            {
+              "name": "AUTH_MODE",
+              "value": "entra"
+            },
+            {
+              "name": "AOAI_SCOPE",
+              "value": "https://ai.azure.com/.default"
+            },
+            {
+              "name": "WEBSITE_DNS_SERVER",
+              "value": "[reference(resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1'), '2023-09-01').ipConfigurations[0].properties.privateIPAddress]"
+            },
+            {
+              "name": "WEBSITE_VNET_ROUTE_ALL",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1')]",
+        "[resourceId('Microsoft.Web/serverfarms', 'plan-bt-a1')]",
+        "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-spoke')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2023-12-01",
+      "name": "[variables('rcvName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'plan-bt-a1')]",
+        "siteConfig": {
+          "linuxFxVersion": "PYTHON|3.12",
+          "appCommandLine": "gunicorn --bind=0.0.0.0:8000 app:app"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/serverfarms', 'plan-bt-a1')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', variables('aiName')), resourceId('Microsoft.Web/sites', variables('appName')), variables('openAiUserRoleId'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('openAiUserRoleId'))]",
+        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('appName')), '2023-12-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+        "[resourceId('Microsoft.Web/sites', variables('appName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+      "name": "[if(variables('isFoundry'), 'diag-foundry', 'diag-aoai')]",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]",
+        "logs": [
+          {
+            "category": "Audit",
+            "enabled": true
+          },
+          {
+            "category": "RequestResponse",
+            "enabled": true
+          }
+        ],
+        "metrics": [
+          {
+            "category": "AllMetrics",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiName'))]",
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1')]",
+      "name": "diag-fw",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]",
+        "logAnalyticsDestinationType": "Dedicated",
+        "logs": [
+          {
+            "category": "AZFWApplicationRule",
+            "enabled": true
+          },
+          {
+            "category": "AZFWNetworkRule",
+            "enabled": true
+          },
+          {
+            "category": "AZFWDnsQuery",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/azureFirewalls', 'fw-bt-a1')]",
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('lawName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "modelResourceName": {
+      "type": "string",
+      "value": "[variables('aiName')]"
+    },
+    "modelResourceKind": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts', variables('aiName')), '2025-06-01', 'full').kind]"
+    },
+    "appEndpoint": {
+      "type": "string",
+      "value": "[format('https://{0}.openai.azure.com', variables('aiName'))]"
+    }
+  }
+}

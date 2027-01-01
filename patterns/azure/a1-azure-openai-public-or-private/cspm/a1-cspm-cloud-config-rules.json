@@ -1,0 +1,129 @@
+{
+  "pattern": "A1",
+  "title": "BastionTrust AI Pattern A1 CSPM Cloud Configuration Rules",
+  "purpose": "Continuous posture-drift detection for AI Pattern A1 (Azure OpenAI on Microsoft Foundry, public but locked down or fully private). Azure Policy provides the preventive guardrails; these Cloud Configuration Rules are the detective layer in Microsoft Defender for Cloud CSPM.",
+  "evaluation": "Evaluate after deployment and continuously. A rule fails when the observed value differs from expected.",
+  "rules": [
+    {
+      "id": "BT-A1-CCR-001",
+      "title": "Key sign-in (local authentication) is disabled on the model resource",
+      "resourceType": "Microsoft.CognitiveServices/accounts",
+      "property": "properties.disableLocalAuth",
+      "expected": true,
+      "severity": "High",
+      "rationale": "With keys enabled, a leaked key lets anyone call the model."
+    },
+    {
+      "id": "BT-A1-CCR-002",
+      "title": "Public network access is disabled on the model resource (private build)",
+      "resourceType": "Microsoft.CognitiveServices/accounts",
+      "property": "properties.publicNetworkAccess",
+      "expected": "Disabled",
+      "severity": "High",
+      "rationale": "In the private build only the private endpoint should answer. For the public locked-down build, expect Enabled with networkAcls.defaultAction Deny and an IP allowlist."
+    },
+    {
+      "id": "BT-A1-CCR-003",
+      "title": "Trusted-services exception is off",
+      "resourceType": "Microsoft.CognitiveServices/accounts",
+      "property": "properties.networkAcls.bypass",
+      "expected": "None",
+      "severity": "Medium",
+      "rationale": "The portal shows 'Allow Azure services on the trusted services list' checked by default, even when the API returns networkAcls null. Set bypass to None explicitly."
+    },
+    {
+      "id": "BT-A1-CCR-004",
+      "title": "Model resource has an approved private endpoint (private build)",
+      "resourceType": "Microsoft.CognitiveServices/accounts/privateEndpointConnections",
+      "property": "properties.privateLinkServiceConnectionState.status",
+      "expected": "Approved",
+      "severity": "High",
+      "rationale": "Without an approved private endpoint the app cannot reach a model with public access disabled."
+    },
+    {
+      "id": "BT-A1-CCR-005",
+      "title": "App uses a managed identity",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "identity.type",
+      "expected": "SystemAssigned or UserAssigned",
+      "severity": "Medium",
+      "rationale": "The app calls the model with its managed identity instead of a key."
+    },
+    {
+      "id": "BT-A1-CCR-006",
+      "title": "No API key in app settings",
+      "resourceType": "Microsoft.Web/sites/config/appsettings",
+      "property": "AZURE_OPENAI_API_KEY",
+      "expected": "absent",
+      "severity": "High",
+      "rationale": "A key in app settings can be read by anything that runs in the app, including a poisoned package."
+    },
+    {
+      "id": "BT-A1-CCR-007",
+      "title": "App Service HTTPS Only is enabled",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "properties.httpsOnly",
+      "expected": true,
+      "severity": "Medium",
+      "rationale": "Flagged non-compliant by the Defender for Cloud default initiative in the lab, where the lab app was left with HTTPS Only off."
+    },
+    {
+      "id": "BT-A1-CCR-008",
+      "title": "App Service resource logs are enabled",
+      "resourceType": "Microsoft.Web/sites",
+      "property": "diagnosticSettings.logs",
+      "expected": "enabled to Log Analytics",
+      "severity": "Low",
+      "rationale": "Flagged non-compliant by the Defender for Cloud default initiative in the lab."
+    },
+    {
+      "id": "BT-A1-CCR-009",
+      "title": "Basic authentication publishing is disabled for SCM and FTP",
+      "resourceType": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+      "property": "properties.allow",
+      "expected": false,
+      "severity": "Medium",
+      "rationale": "Publishing passwords are credentials that can leak. Both were disabled in the lab."
+    },
+    {
+      "id": "BT-A1-CCR-010",
+      "title": "Firewall is Standard or Premium with DNS proxy enabled",
+      "resourceType": "Microsoft.Network/firewallPolicies",
+      "property": "properties.sku.tier and properties.dnsSettings.enableProxy",
+      "expected": "Standard or Premium, enableProxy true",
+      "severity": "Medium",
+      "rationale": "Firewall Basic has no DNS proxy. The Standard DNS proxy logs every DNS query and enables FQDN filtering."
+    },
+    {
+      "id": "BT-A1-CCR-011",
+      "title": "App integration subnet routes 0.0.0.0/0 to the hub firewall",
+      "resourceType": "Microsoft.Network/routeTables",
+      "property": "properties.routes[].nextHopType",
+      "expected": "VirtualAppliance (firewall private IP)",
+      "severity": "High",
+      "rationale": "Without this route the app's outbound traffic bypasses the default-deny firewall."
+    },
+    {
+      "id": "BT-A1-CCR-012",
+      "title": "Diagnostic settings send firewall, DNS policy and model logs to Log Analytics",
+      "resourceType": "Microsoft.Insights/diagnosticSettings",
+      "property": "properties.logs",
+      "expected": "AZFWApplicationRule, AZFWNetworkRule, AZFWDnsQuery, DnsResponse, Audit, RequestResponse enabled",
+      "severity": "Medium",
+      "rationale": "The blue team relies on these logs to see blocked attempts."
+    }
+  ],
+  "labDefenderResult": {
+    "initiative": "Defender for Cloud default initiative (ASC Default, subscription scope)",
+    "state": "Non-compliant: 4 of 5 resources non-compliant (20% compliant); 4 non-compliant policies out of 213",
+    "nonCompliant": [
+      {"recommendation": "App Service apps should only be accessible over HTTPS", "resources": ["app-bt-a1-<sfx>", "rcv-bt-a1-<sfx>"], "note": "The lab app was left with httpsOnly=false on purpose. Production turns HTTPS Only on."},
+      {"recommendation": "App Service apps should have resource logs enabled", "resources": ["app-bt-a1-<sfx>", "rcv-bt-a1-<sfx>"], "note": "App Service diagnostic logs were not sent to Log Analytics in the lab. Production should send them."},
+      {"recommendation": "App Service apps should use managed identity", "resources": ["rcv-bt-a1-<sfx>"], "note": "The receiver is the lab's fake collector and has no identity. The real app is compliant."},
+      {"recommendation": "Azure DDoS Protection should be enabled", "resources": ["vnet-hub", "vnet-spoke"], "note": "DDoS Network Protection is a paid plan and a production decision."}
+    ],
+    "compliantExamples": ["AI Services restrict network access", "AI Services diagnostic logs enabled", "AI Services key access disabled", "AI Services use Private Link", "App Service managed identity (app)", "FTPS only", "CORS not open", "remote debugging off", "latest TLS version"],
+    "defenderForAIServices": "Not enabled in the lab (subscription-scope plan). Recommended for production."
+  },
+  "gap": "Policy and CSPM do not prove that outbound traffic goes through the firewall or that DNS resolution of tunnel domains is blocked. Only live testing proves that."
+}

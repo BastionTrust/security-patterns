@@ -1,0 +1,36 @@
+{
+  "$comment": "BastionTrust AI Pattern A1 Azure Policy assignments. All three are built-in definitions, assigned at resource group scope in Audit mode in the lab. Review compliance first, then switch the effect to Deny where the definition supports it.",
+  "scope": "resource group rg-bt-a1-private-ai",
+  "assignments": [
+    {
+      "name": "a1-key-disabled",
+      "displayName": "Azure AI Services resources should have key access disabled (disable local authentication)",
+      "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/71ef260a-8f18-47b7-abcb-62d0673d94dc",
+      "effect": "Audit",
+      "supportedEffects": ["Audit", "Deny", "Disabled"],
+      "checks": "Microsoft.CognitiveServices/accounts properties.disableLocalAuth is true"
+    },
+    {
+      "name": "a1-net-restrict",
+      "displayName": "Azure AI Services resources should restrict network access",
+      "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/037eea7a-bd0a-46c5-9a66-03aea78705d3",
+      "effect": "Audit",
+      "supportedEffects": ["Audit", "Deny", "Disabled"],
+      "checks": "The account does not allow unrestricted public network access"
+    },
+    {
+      "name": "a1-private-link",
+      "displayName": "Azure AI Services resources should use Azure Private Link",
+      "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/d6759c02-b87f-42b7-892e-71b3f471d782",
+      "effect": "Audit",
+      "checks": "The account has an approved private endpoint connection"
+    }
+  ],
+  "labResult": "All three assignments were Compliant, each 100% (1 of 1), on the classic Azure OpenAI resource. The Microsoft Foundry resource had no policy state yet before the lab was torn down.",
+  "assignCommands": [
+    "RGID=$(az group show -n rg-bt-a1-private-ai --query id -o tsv)",
+    "az policy assignment create --name a1-key-disabled --scope $RGID --policy 71ef260a-8f18-47b7-abcb-62d0673d94dc --params '{\"effect\":{\"value\":\"Audit\"}}'",
+    "az policy assignment create --name a1-net-restrict --scope $RGID --policy 037eea7a-bd0a-46c5-9a66-03aea78705d3 --params '{\"effect\":{\"value\":\"Audit\"}}'",
+    "az policy assignment create --name a1-private-link --scope $RGID --policy d6759c02-b87f-42b7-892e-71b3f471d782"
+  ]
+}

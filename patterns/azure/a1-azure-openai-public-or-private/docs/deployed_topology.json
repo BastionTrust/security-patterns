@@ -1,0 +1,266 @@
+{
+  "pattern": "BastionTrust AI Pattern A1 \u2014 Private AI App",
+  "subscription": "BastionTrust-Lab (id ***masked***)",
+  "tenant": "***masked***",
+  "region": "westus3",
+  "resourceGroup": "rg-bt-a1-private-ai",
+  "resourceSuffix": "<sfx>",
+  "builtAt": "2026-12-31T18:53-19:32 EST (rebuild.sh, Firewall Standard)",
+  "finalState": "TORN DOWN 2026-12-31 20:55 EST. Resource group rg-bt-a1-private-ai deleted (delete succeeded 20:55:22 EST). Soft-deleted Cognitive Services accounts bt-a1-aoai-<sfx> and bt-a1-foundry-<sfx> purged by 21:03 EST. list-deleted shows 0 accounts.",
+  "keyConfig": {
+    "model": {
+      "account": "bt-a1-aoai-<sfx>",
+      "deployment": "gpt-41-mini",
+      "sku": "GlobalStandard",
+      "capacity": 50,
+      "customSubdomain": true
+    },
+    "locks": {
+      "disableLocalAuth": true,
+      "publicNetworkAccess": "Disabled",
+      "networkAcls.bypass": "None (set explicitly on classic and Foundry)"
+    },
+    "app": {
+      "name": "app-bt-a1-<sfx>",
+      "hostname": "app-bt-a1-<sfx>.azurewebsites.net",
+      "plan": "B1 Linux",
+      "auth": "managed identity (Cognitive Services OpenAI User)",
+      "vnetIntegration": "snet-app-integration, outboundVnetRouting.allTraffic=true",
+      "dnsServer": "10.0.1.4 (firewall proxy)",
+      "endpoint": "https://bt-a1-foundry-<sfx>.openai.azure.com",
+      "labOnlyTooling": "LAB-ONLY: /internal/exec, /internal/miprobe, LAB_EXEC_TOKEN, COLLECTOR_URL, lab_stealer.py (excluded from production IaC/GitHub)"
+    },
+    "privateEndpoint": {
+      "name": "pe-aoai",
+      "subResource": "account",
+      "privateIP": "10.1.2.4",
+      "dnsZones": [
+        "privatelink.openai.azure.com",
+        "privatelink.cognitiveservices.azure.com",
+        "privatelink.services.ai.azure.com"
+      ],
+      "zoneLinks": "spoke AND hub"
+    },
+    "firewall": {
+      "name": "fw-bt-a1",
+      "sku": "Standard",
+      "privateIP": "10.0.1.4",
+      "dnsProxy": true,
+      "policy": "fwpol-bt-a1",
+      "rules": [
+        "app allow-entra (Entra sign-in FQDNs)",
+        "network allow-entra-net (TCP443 Entra)",
+        "default-deny"
+      ]
+    },
+    "dnsSecurityPolicy": {
+      "name": "dnspol-bt-a1",
+      "rule": "block-exfil (Block)",
+      "domainList": "dl-exfil-block [example.com, exfil.example.com]",
+      "linkedTo": "vnet-hub",
+      "logging": "DnsResponse \u2192 Log Analytics"
+    },
+    "observability": {
+      "logAnalytics": "law-bt-a1-<sfx>",
+      "firewallLogs": [
+        "AZFWApplicationRule",
+        "AZFWNetworkRule",
+        "AZFWDnsQuery"
+      ],
+      "aoaiLogs": [
+        "Audit",
+        "RequestResponse"
+      ],
+      "dnsPolicyLogs": [
+        "DnsResponse"
+      ]
+    },
+    "governance": [
+      "Azure Policy: key-disabled (Audit)",
+      "restrict-network (Audit)",
+      "private-link (built-in)"
+    ],
+    "foundry": {
+      "resource": "bt-a1-foundry-<sfx>",
+      "kind": "AIServices",
+      "allowProjectManagement": true,
+      "identity": "SystemAssigned",
+      "project": "proj-a1",
+      "deployment": "gpt-41-mini (gpt-4.1-mini 2025-04-14, GlobalStandard, capacity 10)",
+      "locks": {
+        "disableLocalAuth": true,
+        "publicNetworkAccess": "Disabled",
+        "networkAcls": {
+          "bypass": "None",
+          "defaultAction": "Deny"
+        }
+      },
+      "privateEndpoint": {
+        "name": "pe-foundry",
+        "groupId": "account",
+        "privateIPs": {
+          "cognitiveservices": "10.1.2.5",
+          "openai": "10.1.2.6",
+          "services.ai": "10.1.2.7"
+        }
+      },
+      "roleForAppMI": "Cognitive Services OpenAI User",
+      "diagnostics": "diag-foundry -> law-bt-a1-<sfx>"
+    }
+  },
+  "resourceInventory": [
+    {
+      "loc": "westus3",
+      "name": "law-bt-a1-<sfx>",
+      "type": "Microsoft.OperationalInsights/workspaces"
+    },
+    {
+      "loc": "westus3",
+      "name": "vnet-hub",
+      "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "loc": "westus3",
+      "name": "vnet-spoke",
+      "type": "Microsoft.Network/virtualNetworks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.openai.azure.com",
+      "type": "Microsoft.Network/privateDnsZones"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.openai.azure.com/link-spoke",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.openai.azure.com/link-hub",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.cognitiveservices.azure.com",
+      "type": "Microsoft.Network/privateDnsZones"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.cognitiveservices.azure.com/link-spoke",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.cognitiveservices.azure.com/link-hub",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.services.ai.azure.com",
+      "type": "Microsoft.Network/privateDnsZones"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.services.ai.azure.com/link-spoke",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "global",
+      "name": "privatelink.services.ai.azure.com/link-hub",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks"
+    },
+    {
+      "loc": "westus3",
+      "name": "bt-a1-aoai-<sfx>",
+      "type": "Microsoft.CognitiveServices/accounts"
+    },
+    {
+      "loc": "westus3",
+      "name": "plan-bt-a1",
+      "type": "Microsoft.Web/serverFarms"
+    },
+    {
+      "loc": "westus3",
+      "name": "app-bt-a1-<sfx>",
+      "type": "Microsoft.Web/sites"
+    },
+    {
+      "loc": "westus3",
+      "name": "rcv-bt-a1-<sfx>",
+      "type": "Microsoft.Web/sites"
+    },
+    {
+      "loc": "westus3",
+      "name": "pe-aoai",
+      "type": "Microsoft.Network/privateEndpoints"
+    },
+    {
+      "loc": "westus3",
+      "name": "pe-aoai.nic.8053b50e-5273-43de-a704-24ec1f4c31ea",
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "loc": "westus3",
+      "name": "pip-fw-data",
+      "type": "Microsoft.Network/publicIPAddresses"
+    },
+    {
+      "loc": "westus3",
+      "name": "fwpol-bt-a1",
+      "type": "Microsoft.Network/firewallPolicies"
+    },
+    {
+      "loc": "westus3",
+      "name": "fw-bt-a1",
+      "type": "Microsoft.Network/azureFirewalls"
+    },
+    {
+      "loc": "westus3",
+      "name": "rt-app-egress",
+      "type": "Microsoft.Network/routeTables"
+    },
+    {
+      "loc": "westus3",
+      "name": "dl-exfil-block",
+      "type": "Microsoft.Network/dnsResolverDomainLists"
+    },
+    {
+      "loc": "westus3",
+      "name": "dnspol-bt-a1",
+      "type": "Microsoft.Network/dnsResolverPolicies"
+    },
+    {
+      "loc": "westus3",
+      "name": "dnspol-bt-a1/block-exfil",
+      "type": "Microsoft.Network/dnsResolverPolicies/dnsSecurityRules"
+    },
+    {
+      "loc": "westus3",
+      "name": "dnspol-bt-a1/link-hub",
+      "type": "Microsoft.Network/dnsResolverPolicies/virtualNetworkLinks"
+    },
+    {
+      "loc": "westus3",
+      "name": "bt-a1-foundry-<sfx>",
+      "type": "Microsoft.CognitiveServices/accounts"
+    },
+    {
+      "loc": "westus3",
+      "name": "bt-a1-foundry-<sfx>/proj-a1",
+      "type": "Microsoft.CognitiveServices/accounts/projects"
+    },
+    {
+      "loc": "westus3",
+      "name": "pe-foundry",
+      "type": "Microsoft.Network/privateEndpoints"
+    }
+  ],
+  "resourceCount": 29,
+  "teardown": {
+    "resourceGroupDeleted": "2026-12-31 20:55:22 EST",
+    "firewallDeleted": "2026-12-31 20:52:09 EST",
+    "cognitiveAccountsPurged": "2026-12-31 by 21:03 EST",
+    "verified": "rg-bt-a1-private-ai absent; list-deleted count 0; no bt-a1 resources remain; no a1 policy assignments remain",
+    "leftInPlace": "NetworkWatcher_westus3 in NetworkWatcherRG (subscription regional watcher, not named bt-a1, not deleted) and unrelated groups NetworkWatcherRG, DefaultResourceGroup-*, rg-bt-p2-lab, and Cognitive Services account in DefaultResourceGroup-CUS"
+  }
+}
