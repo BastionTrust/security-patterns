@@ -9,7 +9,7 @@
 
 # AI Pattern A1: Public or Private? How to Lock Down Azure OpenAI Either Way
 
-**Series:** AI Security Patterns, first episode | **Video:** [Watch AI Pattern A1 on YouTube](https://www.youtube.com/@BastionTrust) | **LinkedIn:** [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+**Series:** AI Security Patterns, first episode | **Video:** [Watch AI Pattern A1 on YouTube](https://youtu.be/NFiyzacGKd8) | **LinkedIn:** [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
 
 Every AI app has to answer one question: who can call the model, and from where. If the model can be reached with a key, and that key leaks, anyone on the internet can use your model, and you pay for it. This kind of leak already happens through real software. On December 22, 2026, a real Python package, PyMilvus version 3.0.6, was released with code that tried to steal cloud and AI credentials. That code had bugs, and only those bugs stopped it from sending anything.
 
@@ -379,4 +379,4 @@ All screenshots are masked. Account details, subscription and tenant IDs, and us
 
 ---
 
-Video: [BastionTrust on YouTube](https://www.youtube.com/@BastionTrust) | LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
+Video: [Watch AI Pattern A1 on YouTube](https://youtu.be/NFiyzacGKd8) | LinkedIn: [Bastion Trust](https://www.linkedin.com/company/bastion-trust/)
